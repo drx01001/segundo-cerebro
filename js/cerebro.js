@@ -102,6 +102,8 @@ function saveData() {
   localStorage.setItem('sc_pages', JSON.stringify(pages));
   localStorage.setItem('sc_tasks', JSON.stringify(tasks));
 }
+// botão Imprimir da barra do topo (o original do Luminary chamava uma função que não existia)
+function printPage() { window.print(); }
 function salvarAjustesLocal() { localStorage.setItem('sc_ajustes', JSON.stringify(ajustes)); }
 function defaultTopics() {
   return [

@@ -153,9 +153,11 @@ async function renderTopico() {
   const plano = document.getElementById('plano-txt');
   let tPlano;
   plano.addEventListener('input', () => {
+    // guarda na hora: se a tela for redesenhada antes de salvar (ex.: novo destaque), o texto não some
+    tp.plano = plano.innerHTML;
     clearTimeout(tPlano);
     document.getElementById('plano-salvo').textContent = 'salvando…';
-    tPlano = setTimeout(() => { tp.plano = plano.innerHTML; saveData(); document.getElementById('plano-salvo').textContent = 'salvo'; }, 600);
+    tPlano = setTimeout(() => { saveData(); const s = document.getElementById('plano-salvo'); if (s) s.textContent = 'salvo'; }, 600);
   });
   vc.querySelectorAll('.destaque-txt').forEach(el => el.addEventListener('blur', () => { tp.destaques[el.dataset.i].texto = el.textContent.trim(); saveData(); }));
   vc.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { tp.destaques.splice(+b.dataset.del, 1); saveData(); renderTopico(); });
@@ -265,7 +267,7 @@ function dadosTopico(id) {
   return { topico: tp.name, exportadoEm: new Date().toISOString(), comoPretendoDesenvolver: htmlParaTexto(tp.plano), destaques: (tp.destaques || []).map(d => d.texto), tarefas: ts, paginas: pages.filter(p => p.topic === id).map(p => ({ titulo: p.title, texto: htmlParaTexto(p.content) })), incorporados: (tp.embeds || []).map(e => ({ nome: e.nome, tipo: e.tipo, url: e.url || null })) };
 }
 function exportarTopico(id, formato) {
-  const d = dadosTopico(id), base = 'segundo-cerebro-' + d.topico.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase() + '-' + hojeISO();
+  const d = dadosTopico(id), base = 'segundo-cerebro-' + d.topico.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase() + '-' + hojeISO();
   if (formato === 'json') return baixarTexto(base + '.json', JSON.stringify(d, null, 2), 'application/json');
   if (formato === 'csv') {
     const cab = ['Tarefa', 'Etapa', 'Urgência', 'Data', 'Horário', 'Depende de', 'Notas'];
