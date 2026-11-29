@@ -57,3 +57,15 @@ details.deps summary { cursor: pointer; display: inline-flex; align-items: cente
 .embed-frame { flex: 1; width: 100%; border: 1px solid var(--border2); border-radius: 14px; background: #fff; }
 @media (max-width: 980px) { .tp-grid { grid-template-columns: 1fr; } }
 @media (max-width: 760px) { .embed-wrap { height: calc(100vh - 190px); } .mini-stats b { font-size: 18px; } .tp-acoes .btn { flex: 1 1 calc(50% - 8px); justify-content: center; } }
+
+/* contas google */
+.contas { display: flex; flex-direction: column; gap: 6px; }
+.conta { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 10px; background: var(--bg4); }
+.conta-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.conta-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.conta-txt b { font: 500 13px var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.conta-txt small { font-size: 11.5px; color: var(--text2); }
+.mini-btn { height: 28px !important; padding: 0 10px !important; font-size: 12px !important; }
+.add-conta { margin-top: 10px; }
+.modal label.check input.hora-in { width: 104px !important; height: 32px !important; flex: none; margin-left: 4px; padding: 0 8px; }
+.evento { border-left: 3px solid var(--ec, #4285f4); margin: 2px 8px; border-radius: 0 10px 10px 0; }

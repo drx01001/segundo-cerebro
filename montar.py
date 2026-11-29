@@ -275,6 +275,8 @@ s = re.sub(r'<!-- Task Modal -->.*?<!-- Share Modal -->', f'''<!-- Task Modal --
       <div class="icon-grid" id="topic-icons"></div>
       <label>Cor</label>
       <div class="color-row" id="topic-colors"></div>
+      <label>Conta Google deste tópico</label>
+      <select id="topic-gconta"></select>
       <div class="modal-footer">
         <button class="btn btn-danger" id="topic-delete-btn" onclick="deleteTopic(editandoTopico)">{ICON('trash-2')} Apagar</button>
         <span class="grow"></span>
@@ -327,6 +329,12 @@ s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Mod
         <label>ID do cliente OAuth do Google</label>
         <input type="text" id="aj-client" placeholder="xxxxxxxx.apps.googleusercontent.com" spellcheck="false" />
         <label class="check"><input type="checkbox" id="aj-autosync" checked /> Enviar automaticamente as tarefas com data para a agenda</label>
+        <label>Contas conectadas</label>
+        <div id="aj-contas" class="contas"></div>
+        <button class="btn btn-ghost add-conta" onclick="salvarAjustes(false, true)">{ICON('user-plus')}Adicionar conta Google</button>
+        <p class="modal-desc">Cada tópico pode usar uma conta diferente (escolha em "Editar tópico"). Os que não escolherem usam a conta principal.</p>
+        <label>Cobrança diária</label>
+        <label class="check"><input type="checkbox" id="aj-checkin" /> Criar um lembrete diário "Check-in do Segundo Cérebro" na conta principal às <input type="time" id="aj-checkin-hora" class="hora-in" value="08:00" /></label>
         <details class="guia"><summary>Como conseguir o ID (uma vez só, uns 5 minutos)</summary>
           <ol>
             <li>Entre em <b>console.cloud.google.com</b> com sua conta Google e crie um projeto (ex.: “Segundo Cérebro”).</li>
@@ -336,10 +344,7 @@ s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Mod
             <li>Copie o <b>ID do cliente</b> e cole aqui. Pronto: clique em Conectar.</li>
           </ol>
         </details>
-        <div class="aj-google-btns">
-          <button class="btn btn-ghost" id="aj-desconectar" onclick="desconectarGoogle()">Desconectar</button>
-          <button class="btn btn-primary" onclick="salvarAjustes(true)">Salvar e conectar</button>
-        </div>
+
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" onclick="exportarTudo()">{ICON('share')}Exportar tudo</button>

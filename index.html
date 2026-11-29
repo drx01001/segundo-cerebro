@@ -1232,6 +1232,8 @@ kbd {
       <div class="icon-grid" id="topic-icons"></div>
       <label>Cor</label>
       <div class="color-row" id="topic-colors"></div>
+      <label>Conta Google deste tópico</label>
+      <select id="topic-gconta"></select>
       <div class="modal-footer">
         <button class="btn btn-danger" id="topic-delete-btn" onclick="deleteTopic(editandoTopico)"><i data-lucide="trash-2" class="ic "></i> Apagar</button>
         <span class="grow"></span>
@@ -1300,6 +1302,12 @@ kbd {
         <label>ID do cliente OAuth do Google</label>
         <input type="text" id="aj-client" placeholder="xxxxxxxx.apps.googleusercontent.com" spellcheck="false" />
         <label class="check"><input type="checkbox" id="aj-autosync" checked /> Enviar automaticamente as tarefas com data para a agenda</label>
+        <label>Contas conectadas</label>
+        <div id="aj-contas" class="contas"></div>
+        <button class="btn btn-ghost add-conta" onclick="salvarAjustes(false, true)"><i data-lucide="user-plus" class="ic "></i>Adicionar conta Google</button>
+        <p class="modal-desc">Cada tópico pode usar uma conta diferente (escolha em "Editar tópico"). Os que não escolherem usam a conta principal.</p>
+        <label>Cobrança diária</label>
+        <label class="check"><input type="checkbox" id="aj-checkin" /> Criar um lembrete diário "Check-in do Segundo Cérebro" na conta principal às <input type="time" id="aj-checkin-hora" class="hora-in" value="08:00" /></label>
         <details class="guia"><summary>Como conseguir o ID (uma vez só, uns 5 minutos)</summary>
           <ol>
             <li>Entre em <b>console.cloud.google.com</b> com sua conta Google e crie um projeto (ex.: “Segundo Cérebro”).</li>
@@ -1309,10 +1317,7 @@ kbd {
             <li>Copie o <b>ID do cliente</b> e cole aqui. Pronto: clique em Conectar.</li>
           </ol>
         </details>
-        <div class="aj-google-btns">
-          <button class="btn btn-ghost" id="aj-desconectar" onclick="desconectarGoogle()">Desconectar</button>
-          <button class="btn btn-primary" onclick="salvarAjustes(true)">Salvar e conectar</button>
-        </div>
+
       </div>
       <div class="modal-footer">
         <button class="btn btn-ghost" onclick="exportarTudo()"><i data-lucide="share" class="ic "></i>Exportar tudo</button>
@@ -2438,12 +2443,12 @@ function closeAllModals() {
 }
 
 </script>
-<link rel="stylesheet" href="css/tema.css?v=202611291519" />
-<link rel="stylesheet" href="css/topico.css?v=202611291519" />
+<link rel="stylesheet" href="css/tema.css?v=202611291522" />
+<link rel="stylesheet" href="css/topico.css?v=202611291522" />
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="js/cerebro.js?v=202611291519"></script>
-<script src="js/topico.js?v=202611291519"></script>
-<script src="js/google.js?v=202611291519"></script>
+<script src="js/cerebro.js?v=202611291522"></script>
+<script src="js/topico.js?v=202611291522"></script>
+<script src="js/google.js?v=202611291522"></script>
 </body>
 </html>

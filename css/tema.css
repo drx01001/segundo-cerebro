@@ -182,7 +182,7 @@ button { font-family: inherit; }
 .pill { font: 600 11px var(--sans); padding: 3px 9px; border-radius: 20px; background: var(--bg5); color: var(--text2); }
 .pill.on { background: rgba(63,163,122,.16); color: #6fd0a5; }
 .modal label.check { display: flex; align-items: center; gap: 9px; text-transform: none; letter-spacing: 0; font: 500 13px var(--sans); color: var(--text2); cursor: pointer; }
-.modal label.check input { width: 16px !important; height: 16px; flex: none; margin: 0; accent-color: var(--accent); }
+.modal label.check input[type=checkbox] { width: 16px !important; height: 16px; flex: none; margin: 0; accent-color: var(--accent); }
 .modal label.check { margin-top: 14px; }
 details.guia { margin-top: 14px; font-size: 13px; color: var(--text2); }
 details.guia summary { cursor: pointer; color: var(--accent2); font-weight: 600; }

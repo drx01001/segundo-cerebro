@@ -247,6 +247,12 @@ function abrirTopico(id) {
   const gc = document.getElementById('topic-colors');
   gc.innerHTML = CORES_TOPICO.map(c => `<button type="button" data-c="${c}" style="--c:${c}" class="${c === tp.color ? 'on' : ''}"></button>`).join('');
   gc.onclick = e => { const b = e.target.closest('button'); if (!b) return; gc.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  const sg = document.getElementById('topic-gconta');
+  const contas = window.gContas?.() || [];
+  sg.innerHTML = '<option value="">Conta principal</option>' + contas.map(c => `<option value="${esc(c.email)}">${esc(c.email)}</option>`).join('');
+  sg.value = tp.gconta || '';
+  sg.disabled = !contas.length;
+  if (!contas.length) sg.innerHTML = '<option>Conecte uma conta em Ajustes</option>';
   showModal('topic-modal');
   icones();
   setTimeout(() => document.getElementById('topic-name').focus(), 80);
@@ -256,9 +262,14 @@ function salvarTopico() {
   if (!name) { showToast('Dê um nome ao tópico'); return; }
   const icon = document.querySelector('#topic-icons .on')?.dataset.i || 'folder';
   const color = document.querySelector('#topic-colors .on')?.dataset.c || CORES_TOPICO[0];
-  if (editandoTopico) Object.assign(topicoDe(editandoTopico), { name, icon, color });
+  const gconta = document.getElementById('topic-gconta').disabled ? undefined : (document.getElementById('topic-gconta').value || undefined);
+  if (editandoTopico) {
+    const tp = topicoDe(editandoTopico), mudou = tp.gconta !== gconta;
+    Object.assign(tp, { name, icon, color }); if (gconta) tp.gconta = gconta; else delete tp.gconta;
+    if (mudou) tasks.filter(t => t.topic === tp.id && t.due).forEach(t => window.gAoSalvarTarefa?.(t));
+  }
   else {
-    const t = { id: 't_' + Date.now(), name, icon, color };
+    const t = { id: 't_' + Date.now(), name, icon, color, ...(gconta ? { gconta } : {}) };
     topics.push(t);
     pages.push({ id: 'p_' + Date.now(), topic: t.id, title: 'Cérebro ' + name, icon: '🧠', content: cerebroHTML(name, 'Ideias, observações e referências'), cover: capaURL(CAPAS[topics.length % CAPAS.length]), created: today(), favorite: false });
     currentTopic = t.id;
@@ -526,7 +537,7 @@ function blocoAgendaGoogle() {
     <button class="btn btn-ghost" onclick="clicarGoogle()">${ic('link')}Conectar Google Agenda</button></div>`;
   const evs = g.eventosHoje || [];
   return `<div class="bloco-h">${ic('calendar-check')}Agenda de hoje<span class="n">${evs.length}</span></div>` +
-    (evs.length ? evs.map(e => `<div class="evento"><div class="evento-h">${e.hora || 'dia'}</div><div><div class="evento-t">${esc(e.titulo)}</div>${e.local ? `<div class="evento-s">${esc(e.local)}</div>` : ''}</div></div>`).join('')
+    (evs.length ? evs.map(e => `<div class="evento" style="--ec:${e.cor || '#4285f4'}"><div class="evento-h">${e.hora || 'dia'}</div><div><div class="evento-t">${esc(e.titulo)}</div>${e.local ? `<div class="evento-s">${esc(e.local)}</div>` : ''}</div></div>`).join('')
       : `<div class="vazio">${ic('coffee')}Nenhum compromisso hoje.</div>`);
 }
 function botaoGoogle(t) {
@@ -829,7 +840,7 @@ function renderCalendar() {
         });
         cell.appendChild(ev);
       });
-      (gevs[dateStr] || []).forEach(e => cell.insertAdjacentHTML('beforeend', `<div class="cal-ev gev" title="Google Agenda">${e.hora ? e.hora + ' ' : ''}${esc(e.titulo)}</div>`));
+      (gevs[dateStr] || []).forEach(e => cell.insertAdjacentHTML('beforeend', `<div class="cal-ev gev" style="border-left-color:${e.cor || '#4285f4'}" title="Google Agenda">${e.hora ? e.hora + ' ' : ''}${esc(e.titulo)}</div>`));
       cell.onclick = () => openTaskModal(null, { due: dateStr });
     }
     grid.appendChild(cell);
@@ -844,27 +855,34 @@ function abrirAjustes() {
   document.getElementById('aj-tag').value = ajustes.tag || '';
   document.getElementById('aj-client').value = ajustes.clientId || '';
   document.getElementById('aj-autosync').checked = ajustes.autoSync !== false;
+  document.getElementById('aj-checkin').checked = !!ajustes.checkin;
+  document.getElementById('aj-checkin-hora').value = ajustes.checkinHora || '08:00';
   document.getElementById('aj-origem').textContent = location.origin;
   window.gAtualizarUI?.();
   showModal('settings-modal');
 }
-function salvarAjustes(conectar) {
+function salvarAjustes(conectar, novaConta) {
   ajustes.nome = document.getElementById('aj-nome').value.trim();
   ajustes.tag = document.getElementById('aj-tag').value.trim();
   ajustes.clientId = document.getElementById('aj-client').value.trim();
   ajustes.autoSync = document.getElementById('aj-autosync').checked;
+  const checkinAntes = JSON.stringify([ajustes.checkin, ajustes.checkinHora]);
+  ajustes.checkin = document.getElementById('aj-checkin').checked;
+  ajustes.checkinHora = document.getElementById('aj-checkin-hora').value || '08:00';
   salvarAjustesLocal();
+  if (checkinAntes !== JSON.stringify([ajustes.checkin, ajustes.checkinHora])) window.gAplicarCheckin?.();
+  if (novaConta) { window.gConectar?.(); return; }
   closeModal('settings-modal');
   renderSidebar();
   if (currentView === 'hoje') renderHoje();
   showToast('Ajustes salvos');
-  if (conectar) window.gConectar?.();
+  if (conectar) window.gReconectarTodas?.();
 }
 function saveSettings() { salvarAjustes(false); }
 function clicarGoogle() {
   const g = window.gEstado?.() || {};
-  if (!ajustes.clientId || g.conectado) return abrirAjustes();
-  window.gConectar?.();
+  if (!ajustes.clientId || !g.contas?.length || g.contas.every(c => c.ativa)) return abrirAjustes();
+  window.gReconectarTodas?.();
 }
 
 // ── backup ──
