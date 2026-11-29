@@ -8,7 +8,7 @@
 (function () {
   'use strict';
   const API = 'https://www.googleapis.com/calendar/v3';
-  const ESCOPOS = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly';
+  const ESCOPOS = 'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly https://www.googleapis.com/auth/gmail.readonly';
   const COR_URG = { urg: '11', high: '6', med: '5', low: '10' };
   const CORES_CONTA = ['#4285f4', '#e26d8a', '#3fa37a', '#e8913a', '#9c8cff'];
 
@@ -86,6 +86,16 @@
     return j;
   }
 
+  // Gmail só leitura: usado pelas tarefas que esperam um e-mail (js/email.js)
+  window.gGmail = async function (email, caminho) {
+    if (!ativa(email)) throw new Error('conta ' + email + ' desconectada');
+    const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me' + caminho, { headers: { Authorization: 'Bearer ' + tokens[email].token } });
+    if (r.status === 401) { delete tokens[email]; guardar(); gAtualizarUI(); throw new Error('a sessão da conta ' + email + ' expirou'); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error((r.status === 403 ? '403 permission ' : '') + (j?.error?.message || r.status));
+    return j;
+  };
+
   async function aoConectar(email) {
     gAtualizarUI();
     await carregarHoje();
@@ -95,6 +105,7 @@
     }
     if (ajustes.checkin && email === padrao()) await garantirCheckin();
     rerender();
+    window.verificarEmails?.();
   }
 
   const doApp = it => it.extendedProperties?.private?.sc === '1';

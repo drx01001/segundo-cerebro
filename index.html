@@ -1211,6 +1211,7 @@ kbd {
       <label>Anotações</label>
       <textarea id="task-notes" placeholder="Detalhes, links, próximo passo…"></textarea>
       <details class="deps"><summary><i data-lucide="git-branch" class="ic "></i>Depende de outra tarefa?</summary><div id="task-deps" class="deps-lista"></div></details>
+      <details class="deps" id="task-email-box"><summary><i data-lucide="mail-search" class="ic "></i>Aguardando um e-mail?</summary><div id="task-email"></div></details>
       <div class="gsync" id="task-gsync"></div>
       <div class="modal-footer">
         <button class="btn btn-danger" id="task-delete-btn" onclick="deleteTask(editingTaskId)"><i data-lucide="trash-2" class="ic "></i> Apagar</button>
@@ -1321,7 +1322,7 @@ kbd {
         <details class="guia"><summary>Como conseguir o ID (uma vez só, uns 5 minutos)</summary>
           <ol>
             <li>Entre em <b>console.cloud.google.com</b> com sua conta Google e crie um projeto (ex.: “Segundo Cérebro”).</li>
-            <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b>.</li>
+            <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b> e a <b>Gmail API</b> (o Gmail é só leitura, para avisar quando chega um e-mail que uma tarefa espera).</li>
             <li>Em <b>Tela de consentimento OAuth</b>, escolha <b>Externo</b>, preencha nome e e-mail e, em <b>Usuários de teste</b>, adicione o seu e-mail.</li>
             <li>Em <b>Credenciais → Criar credenciais → ID do cliente OAuth</b>, tipo <b>Aplicativo da Web</b>. Em <b>Origens JavaScript autorizadas</b>, adicione <code id="aj-origem"></code>.</li>
             <li>Copie o <b>ID do cliente</b> e cole aqui. Pronto: clique em Conectar.</li>
@@ -2453,16 +2454,17 @@ function closeAllModals() {
 }
 
 </script>
-<link rel="stylesheet" href="css/tema.css?v=202611291542" />
-<link rel="stylesheet" href="css/topico.css?v=202611291542" />
-<link rel="stylesheet" href="css/chat.css?v=202611291542" />
-<link rel="stylesheet" href="css/operacoes.css?v=202611291542" />
+<link rel="stylesheet" href="css/tema.css?v=202611291547" />
+<link rel="stylesheet" href="css/topico.css?v=202611291547" />
+<link rel="stylesheet" href="css/chat.css?v=202611291547" />
+<link rel="stylesheet" href="css/operacoes.css?v=202611291547" />
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<script src="js/cerebro.js?v=202611291542"></script>
-<script src="js/topico.js?v=202611291542"></script>
-<script src="js/operacoes.js?v=202611291542"></script>
-<script src="js/chat.js?v=202611291542"></script>
-<script src="js/google.js?v=202611291542"></script>
+<script src="js/cerebro.js?v=202611291547"></script>
+<script src="js/topico.js?v=202611291547"></script>
+<script src="js/operacoes.js?v=202611291547"></script>
+<script src="js/email.js?v=202611291547"></script>
+<script src="js/chat.js?v=202611291547"></script>
+<script src="js/google.js?v=202611291547"></script>
 </body>
 </html>

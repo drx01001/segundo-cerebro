@@ -254,6 +254,7 @@ s = re.sub(r'<!-- Task Modal -->.*?<!-- Share Modal -->', f'''<!-- Task Modal --
       <label>Anotações</label>
       <textarea id="task-notes" placeholder="Detalhes, links, próximo passo…"></textarea>
       <details class="deps"><summary>{ICON('git-branch')}Depende de outra tarefa?</summary><div id="task-deps" class="deps-lista"></div></details>
+      <details class="deps" id="task-email-box"><summary>{ICON('mail-search')}Aguardando um e-mail?</summary><div id="task-email"></div></details>
       <div class="gsync" id="task-gsync"></div>
       <div class="modal-footer">
         <button class="btn btn-danger" id="task-delete-btn" onclick="deleteTask(editingTaskId)">{ICON('trash-2')} Apagar</button>
@@ -348,7 +349,7 @@ s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Mod
         <details class="guia"><summary>Como conseguir o ID (uma vez só, uns 5 minutos)</summary>
           <ol>
             <li>Entre em <b>console.cloud.google.com</b> com sua conta Google e crie um projeto (ex.: “Segundo Cérebro”).</li>
-            <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b>.</li>
+            <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b> e a <b>Gmail API</b> (o Gmail é só leitura, para avisar quando chega um e-mail que uma tarefa espera).</li>
             <li>Em <b>Tela de consentimento OAuth</b>, escolha <b>Externo</b>, preencha nome e e-mail e, em <b>Usuários de teste</b>, adicione o seu e-mail.</li>
             <li>Em <b>Credenciais → Criar credenciais → ID do cliente OAuth</b>, tipo <b>Aplicativo da Web</b>. Em <b>Origens JavaScript autorizadas</b>, adicione <code id="aj-origem"></code>.</li>
             <li>Copie o <b>ID do cliente</b> e cole aqui. Pronto: clique em Conectar.</li>
@@ -386,6 +387,7 @@ troca('</body>', f'''<link rel="stylesheet" href="css/tema.css?v={VERSAO}" />
 <script src="js/cerebro.js?v={VERSAO}"></script>
 <script src="js/topico.js?v={VERSAO}"></script>
 <script src="js/operacoes.js?v={VERSAO}"></script>
+<script src="js/email.js?v={VERSAO}"></script>
 <script src="js/chat.js?v={VERSAO}"></script>
 <script src="js/google.js?v={VERSAO}"></script>
 </body>''')

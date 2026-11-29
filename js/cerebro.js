@@ -506,6 +506,7 @@ function renderHoje() {
         ${bloco('Próximos 7 dias', 'calendar-range', '#5b9bf0', proximas, 'Semana livre por enquanto.')}
       </div>
       <div style="display:flex;flex-direction:column;gap:14px">
+        ${window.blocoEmailsHoje?.() || ''}
         <div class="bloco" style="--bc:#4285f4" id="bloco-agenda">${blocoAgendaGoogle()}</div>
         <div class="bloco" style="--bc:#9c8cff">
           <div class="bloco-h">${ic('lightbulb')}Ideias recentes<span class="n">${vis.filter(t => t.status === 'ideia').length}</span></div>
@@ -701,6 +702,7 @@ function openTaskModal(task, padrao = {}) {
   document.getElementById('task-time').value = t.time || '';
   document.getElementById('task-notes').value = t.notes || '';
   montarDependencias(t);
+  window.montarEsperaEmail?.(t);
   document.getElementById('task-delete-btn').style.display = task ? '' : 'none';
   document.getElementById('task-confirm-btn').textContent = task ? 'Salvar' : 'Adicionar tarefa';
   const gs = document.getElementById('task-gsync');
@@ -729,6 +731,7 @@ function confirmTask() {
   if (editingTaskId) { t = tasks.find(x => x.id === editingTaskId); Object.assign(t, dados); }
   else { t = { id: Date.now(), ...dados }; tasks.push(t); }
   if (t.status === 'finalizada' && !t.doneAt) t.doneAt = hojeISO();
+  window.lerEsperaEmail?.(t);
   saveData();
   closeModal('task-modal');
   showToast(editingTaskId ? 'Tarefa salva' : 'Tarefa adicionada');
