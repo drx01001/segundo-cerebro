@@ -251,6 +251,7 @@ s = re.sub(r'<!-- Task Modal -->.*?<!-- Share Modal -->', f'''<!-- Task Modal --
       </div>
       <label>Anotações</label>
       <textarea id="task-notes" placeholder="Detalhes, links, próximo passo…"></textarea>
+      <details class="deps"><summary>{ICON('git-branch')}Depende de outra tarefa?</summary><div id="task-deps" class="deps-lista"></div></details>
       <div class="gsync" id="task-gsync"></div>
       <div class="modal-footer">
         <button class="btn btn-danger" id="task-delete-btn" onclick="deleteTask(editingTaskId)">{ICON('trash-2')} Apagar</button>
@@ -279,6 +280,29 @@ s = re.sub(r'<!-- Task Modal -->.*?<!-- Share Modal -->', f'''<!-- Task Modal --
         <span class="grow"></span>
         <button class="btn btn-ghost" onclick="closeModal('topic-modal')">Cancelar</button>
         <button class="btn btn-primary" onclick="salvarTopico()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Embed Modal -->
+  <div class="modal-overlay" id="embed-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title">Incorporar em <span id="emb-topic"></span></div>
+        <button class="tb-icon" onclick="closeModal('embed-modal')" title="Fechar">{ICON('x')}</button>
+      </div>
+      <p class="modal-desc">Um painel ou site que abre aqui dentro, no menu do tópico.</p>
+      <label>Nome</label>
+      <input type="text" id="emb-nome" placeholder="Ex.: Painel de perfis" />
+      <label>Arquivo .html do seu computador</label>
+      <input type="file" id="emb-arq" accept=".html,.htm,text/html" class="file-in" />
+      <p class="modal-desc">Fica guardado só neste navegador e não vai para a internet. Use para painéis com dados sensíveis.</p>
+      <label>ou um link (https://…)</label>
+      <input type="text" id="emb-url" placeholder="https://…" />
+      <div class="modal-footer">
+        <span class="grow"></span>
+        <button class="btn btn-ghost" onclick="closeModal('embed-modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarIncorporado()">Incorporar</button>
       </div>
     </div>
   </div>
@@ -318,6 +342,7 @@ s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Mod
         </div>
       </div>
       <div class="modal-footer">
+        <button class="btn btn-ghost" onclick="exportarTudo()">{ICON('share')}Exportar tudo</button>
         <span class="grow"></span>
         <button class="btn btn-ghost" onclick="closeModal('settings-modal')">Cancelar</button>
         <button class="btn btn-primary" onclick="salvarAjustes(false)">Salvar</button>
@@ -329,6 +354,8 @@ s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Mod
 troca('<link rel="preconnect" href="https://fonts.googleapis.com" />', '''<link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet" />''')
 
+troca('<button class="ft-btn" onclick="cycleColor()"><i class="fa fa-palette"></i></button>', '<button class="ft-btn" onclick="cycleColor()"><i class="fa fa-palette"></i></button>\n    <button class="ft-btn" onclick="marcaTexto()" title="Destacar"><i class="fa fa-highlighter"></i></button>')
+
 # capas motivacionais como primeira aba do seletor
 troca('''<button class="cover-tab active" onclick="switchCoverTab('gradients', this)">Degradês</button>''',
       '''<button class="cover-tab active" onclick="switchCoverTab('motiv', this)">Motivacionais</button>
@@ -336,9 +363,11 @@ troca('''<button class="cover-tab active" onclick="switchCoverTab('gradients', t
 
 # estilo e script próprios
 troca('</body>', f'''<link rel="stylesheet" href="css/tema.css?v={VERSAO}" />
+<link rel="stylesheet" href="css/topico.css?v={VERSAO}" />
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="js/cerebro.js?v={VERSAO}"></script>
+<script src="js/topico.js?v={VERSAO}"></script>
 <script src="js/google.js?v={VERSAO}"></script>
 </body>''')
 

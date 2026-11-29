@@ -65,6 +65,7 @@ function rerender() {
   else if (currentView === 'table') renderTable();
   else if (currentView === 'calendar') renderCalendar();
   else if (currentView === 'hoje') renderHoje();
+  else if (currentView === 'topico') renderTopico();
   atualizarTitulo();
 }
 function tileTopico(tp, grande = false) {
@@ -77,6 +78,8 @@ function chipsTarefa(t, opts = {}) {
   if (t.due) h += `<span class="chip ${late ? 'late' : t.due === hojeISO() ? 'today' : ''}">${ic(late ? 'alarm-clock' : 'calendar')}${dataCurta(t.due)}${t.time ? ' · ' + t.time : ''}</span>`;
   if (opts.topico !== false && tp && !currentTopic) h += `<span class="chip tp-chip" style="--tc:${tp.color}">${ic(tp.icon)}${esc(tp.name)}</span>`;
   if (opts.etapa) h += `<span class="chip">${ic(COL[t.status].icon)}${COL[t.status].label}</span>`;
+  const bl = typeof bloqueadaPor === 'function' ? bloqueadaPor(t) : [];
+  if (bl.length && opts.bloqueio !== false) h += `<span class="chip lock" title="Depende de: ${esc(bl.map(x => x.name).join(', '))}">${ic('lock')}depende de ${bl.length}</span>`;
   return h;
 }
 
@@ -155,7 +158,7 @@ function renderSidebar(filter = '') {
     if (f && !paginas.length && !tp.name.toLowerCase().includes(f)) return;
     const nTar = tasks.filter(t => t.topic === tp.id && abertas(t)).length;
     const fechado = !!collapsedTopics[tp.id] && !f;
-    const ativo = currentView === 'kanban' && currentTopic === tp.id && tp.id;
+    const ativo = ['kanban', 'topico', 'embed'].includes(currentView) && currentTopic === tp.id && tp.id;
     const el = document.createElement('div');
     el.className = 'tp' + (fechado ? ' fechado' : '');
     el.innerHTML = `
@@ -176,16 +179,28 @@ function renderSidebar(filter = '') {
       const a = e.target.closest('[data-a]')?.dataset.a;
       if (a === 'nova') return createNewPage(tp.id);
       if (a === 'editar') return abrirTopico(tp.id);
-      if (tp.id) { currentTopic = tp.id; openView('kanban'); }
+      if (tp.id) { currentTopic = tp.id; openView('topico'); }
       else { collapsedTopics[tp.id] = !fechado; renderSidebar(filter); }
     };
     const kids = el.querySelector('.tp-kids');
     if (tp.id) {
+      const painel = document.createElement('div');
+      painel.className = 'page-item' + (currentView === 'topico' && currentTopic === tp.id ? ' active' : '');
+      painel.innerHTML = `${ic('layout-dashboard')}<span class="page-name">Painel</span>`;
+      painel.onclick = () => { currentTopic = tp.id; openView('topico'); };
+      kids.appendChild(painel);
       const est = document.createElement('div');
-      est.className = 'page-item' + (ativo ? ' active' : '');
+      est.className = 'page-item' + (currentView === 'kanban' && currentTopic === tp.id ? ' active' : '');
       est.innerHTML = `${ic('square-kanban')}<span class="page-name">Esteira</span>`;
       est.onclick = () => { currentTopic = tp.id; openView('kanban'); };
       kids.appendChild(est);
+      (tp.embeds || []).forEach(e => {
+        const it = document.createElement('div');
+        it.className = 'page-item'; it.dataset.emb = e.id;
+        it.innerHTML = `${ic(e.tipo === 'html' ? 'panel-top' : 'globe')}<span class="page-name">${esc(e.nome)}</span>`;
+        it.onclick = () => abrirEmbed(tp.id, e.id);
+        kids.appendChild(it);
+      });
     }
     paginas.forEach(p => {
       const div = document.createElement('div');
@@ -337,6 +352,7 @@ initCoverTabContent = function (tab) {
 
 // ── visões ──
 const ABAS = [
+  { label: 'Painel', view: 'topico', icon: 'layout-dashboard', soTopico: true },
   { label: 'Hoje', view: 'hoje', icon: 'sun' },
   { label: 'Esteira', view: 'kanban', icon: 'square-kanban' },
   { label: 'Calendário', view: 'calendar', icon: 'calendar-days' },
@@ -348,13 +364,14 @@ function openView(type) {
   document.getElementById('content').style.display = 'none';
   document.getElementById('view-panel').style.display = 'flex';
   const tp = topicoDe(currentTopic);
-  const nomes = { hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário' };
+  if ((type === 'topico' || type === 'embed') && !tp) type = currentView = 'hoje';
+  const nomes = { hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário', topico: tp?.name, embed: tp?.name };
   const vt = document.getElementById('view-title');
   vt.innerHTML = (tp && type !== 'hoje' ? tileTopico(tp) : '') + esc(nomes[type] || type);
   vt.style.display = type === 'hoje' ? 'none' : '';   // no Hoje, a saudação faz o papel de título
-  document.getElementById('bc-current').textContent = (tp && type !== 'hoje' ? tp.name + ' › ' : '') + (type === 'kanban' && tp ? 'Esteira' : nomes[type]);
+  document.getElementById('bc-current').textContent = (tp && type !== 'hoje' ? tp.name + ' › ' : '') + ({ kanban: tp ? 'Esteira' : nomes.kanban, topico: 'Painel', embed: '' }[type] ?? nomes[type]);
   const tabsEl = document.getElementById('view-tabs');
-  tabsEl.innerHTML = ABAS.map(t => `<button class="view-tab ${t.view === type ? 'active' : ''}" data-v="${t.view}">${ic(t.icon)}${t.label}</button>`).join('') +
+  tabsEl.innerHTML = ABAS.filter(t => !t.soTopico || tp).map(t => `<button class="view-tab ${t.view === type ? 'active' : ''}" data-v="${t.view}">${ic(t.icon)}${t.label}</button>`).join('') +
     `<select class="topic-filter"><option value="">Todos os tópicos</option>${topics.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>`;
   tabsEl.querySelectorAll('.view-tab').forEach(b => b.onclick = () => openView(b.dataset.v));
   const filtro = tabsEl.querySelector('select');
@@ -365,6 +382,7 @@ function openView(type) {
   else if (type === 'table') renderTable();
   else if (type === 'calendar') renderCalendar();
   else if (type === 'hoje') renderHoje();
+  else if (type === 'topico') renderTopico();
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === type && !(type === 'kanban' && currentTopic)));
   renderSidebar();
   icones();
@@ -659,6 +677,7 @@ function openTaskModal(task, padrao = {}) {
   document.getElementById('task-due').value = t.due || '';
   document.getElementById('task-time').value = t.time || '';
   document.getElementById('task-notes').value = t.notes || '';
+  montarDependencias(t);
   document.getElementById('task-delete-btn').style.display = task ? '' : 'none';
   document.getElementById('task-confirm-btn').textContent = task ? 'Salvar' : 'Adicionar tarefa';
   const gs = document.getElementById('task-gsync');
@@ -681,6 +700,7 @@ function confirmTask() {
     due: document.getElementById('task-due').value,
     time: document.getElementById('task-time').value,
     notes: document.getElementById('task-notes').value,
+    dependsOn: [...document.querySelectorAll('#task-deps input:checked')].map(i => Number(i.value)),
   };
   let t;
   if (editingTaskId) { t = tasks.find(x => x.id === editingTaskId); Object.assign(t, dados); }
@@ -692,6 +712,14 @@ function confirmTask() {
   editingTaskId = null;
   rerender();
   window.gAoSalvarTarefa?.(t);
+}
+
+function montarDependencias(t) {
+  const box = document.getElementById('task-deps');
+  const cands = ordenar(tasks.filter(x => x.id !== t.id && x.status !== 'finalizada' && (!t.topic || x.topic === t.topic)));
+  const sel = new Set(t.dependsOn || []);
+  box.innerHTML = cands.length ? cands.map(x => `<label class="dep"><input type="checkbox" value="${x.id}" ${sel.has(x.id) ? 'checked' : ''}><span>${esc(x.name)}</span><em>${COL[x.status].label}</em></label>`).join('')
+    : '<div class="dep-vazio">Nenhuma outra tarefa aberta neste tópico.</div>';
 }
 
 // link de modelo do Google Agenda (funciona sem conta ligada)
@@ -840,8 +868,12 @@ function clicarGoogle() {
 }
 
 // ── backup ──
-function exportData() {
-  const db = { version: 3, exportedAt: new Date().toISOString(), appName: 'SegundoCerebro', topics, pages, tasks, ajustes: { ...ajustes } };
+async function exportData() {
+  const arquivos = await Promise.all((await ArqDB.todos().catch(() => [])).map(a => new Promise(ok => {
+    const r = new FileReader(); r.onload = () => ok({ ...a, blob: undefined, dataURL: r.result }); r.readAsDataURL(a.blob);
+  })));
+  const aj = { ...ajustes }; delete aj.claudeKey;
+  const db = { version: 4, exportedAt: new Date().toISOString(), appName: 'SegundoCerebro', topics, pages, tasks, ajustes: aj, arquivos };
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -860,6 +892,7 @@ function importData(event) {
       if (!db.pages || !db.tasks) { showToast('Arquivo de backup inválido'); return; }
       if (!confirm(`Importar ${db.pages.length} páginas e ${db.tasks.length} tarefas?\n\nIsso substitui tudo o que está aqui agora.`)) return;
       topics = db.topics || topics; pages = db.pages; tasks = db.tasks;
+      (db.arquivos || []).forEach(a => fetch(a.dataURL).then(r => r.blob()).then(blob => { const c = { ...a, blob }; delete c.dataURL; ArqDB.salvar(c); }));
       if (db.ajustes) { ajustes = { ...ajustes, ...db.ajustes }; salvarAjustesLocal(); }
       saveData(); loadData(); currentTopic = null; openView('hoje');
       showToast('Backup restaurado');
