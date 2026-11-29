@@ -254,7 +254,9 @@ function resumoCheckin() {
   const h = hojeISO(), ab = tasks.filter(abertas);
   const atr = ordenar(ab.filter(t => t.due && t.due < h)), hoje = ordenar(ab.filter(t => t.due === h)), proc = ordenar(tasks.filter(t => t.status === 'processo'));
   const l = (titulo, xs) => xs.length ? `**${titulo}:**\n` + xs.slice(0, 6).map(t => `- ${t.name} (${URG[t.priority].label}${t.due ? ', ' + dataBR(t.due) : ''})`).join('\n') : '';
-  return [l('Atrasadas', atr), l('Para hoje', hoje), l('Em processo', proc), window.resumoOpsCheckin?.()].filter(Boolean).join('\n\n') || 'Nada atrasado nem marcado para hoje.';
+  const ordem = ordemDoDia([...atr, ...hoje, ...ab.filter(t => !t.due && t.priority === 'urg')]);
+  const lo = ordem.length ? '**Ordem do dia (urgentes primeiro):**\n' + ordem.slice(0, 8).map((t, i) => `${i + 1}. ${t.name} (${URG[t.priority].label}${t.due ? (t.due < h ? ', atrasada desde ' : ', ') + dataBR(t.due) : ''})`).join('\n') : '';
+  return [lo, l('Em processo', proc), window.resumoOpsCheckin?.()].filter(Boolean).join('\n\n') || 'Nada atrasado nem marcado para hoje.';
 }
 function iniciarCheckin() {
   const c = novaConversa('Check-in ' + new Date().toLocaleDateString('pt-BR'));

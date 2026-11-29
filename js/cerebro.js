@@ -456,6 +456,7 @@ function renderHoje() {
   const atrasadas = ordenar(ab.filter(t => t.due && t.due < h));
   const doDia = ordenar(ab.filter(t => t.due === h));
   const urgSem = ordenar(ab.filter(t => !t.due && t.priority === 'urg'));
+  const ordem = ordemDoDia([...atrasadas, ...doDia, ...urgSem]);
   const proximas = ordenar(ab.filter(t => t.due > h && t.due <= sem));
   const feitasHoje = vis.filter(t => t.status === 'finalizada' && t.doneAt === h).length;
   const totalDia = atrasadas.length + doDia.length + feitasHoje;
@@ -481,7 +482,7 @@ function renderHoje() {
   vc.innerHTML = `<div class="hoje">
     <div class="hoje-topo">
       <div><div class="hero-saud">${saudacao()}</div><div class="hero-data">${dataLonga}</div></div>
-      <div class="hoje-resumo">${resumoDoDia(doDia.length, atrasadas.length)}</div>
+      <div class="hoje-resumo">${resumoDoDia(doDia.length, atrasadas.length, ordem.filter(t => t.priority === 'urg').length)}</div>
     </div>
     <div class="hero" style="background-image:url(${capaURL(capaDoDia())})">
       <button class="hero-trocar" onclick="trocarCapaHoje()">${ic('refresh-cw')}Trocar capa</button>
@@ -498,9 +499,10 @@ function renderHoje() {
     </div>
     <div class="hoje-cols">
       <div style="display:flex;flex-direction:column;gap:14px">
-        ${atrasadas.length ? bloco('Atrasadas', 'alarm-clock', '#e5534b', atrasadas, '') : ''}
-        ${bloco('Para hoje', 'sun', '#d4a646', doDia, 'Nada marcado para hoje.')}
-        ${urgSem.length ? bloco('Urgentes sem data', 'flame', '#e5534b', urgSem, '') : ''}
+        <div class="bloco ordem" style="--bc:#e5534b">
+          <div class="bloco-h">${ic('list-ordered')}Ordem do dia<span class="ordem-dica">urgentes primeiro</span><span class="n">${ordem.length}</span></div>
+          ${ordem.length ? ordem.map((t, i) => linha(t).replace('<button class="check-btn"', `<span class="ordem-n">${i + 1}</span><button class="check-btn"`).replace('<div class="linha-meta">', `<div class="linha-meta">${t.due && t.due < h ? `<span class="chip atraso">${ic('alarm-clock')}atrasada desde ${dataBR(t.due)}</span>` : ''}${typeof bloqueadaPor === 'function' && bloqueadaPor(t).length ? `<span class="chip lock">${ic('hourglass')}esperando: ${esc(bloqueadaPor(t)[0].name)}</span>` : ''}`)).join('') : `<div class="vazio">${ic('circle-check-big')}Nada atrasado, nada para hoje e nenhuma urgente.</div>`}
+        </div>
         ${bloco('Próximos 7 dias', 'calendar-range', '#5b9bf0', proximas, 'Semana livre por enquanto.')}
       </div>
       <div style="display:flex;flex-direction:column;gap:14px">
@@ -522,9 +524,15 @@ function renderHoje() {
   });
   icones();
 }
-function resumoDoDia(n, atr) {
-  if (!n && !atr) return 'Dia limpo. Bom momento para adiantar algo da esteira.';
+// ordem do dia: urgência primeiro; no mesmo nível, a atrasada antes; o que espera outra tarefa vai para o fim
+function ordemDoDia(lista) {
+  const preso = t => typeof bloqueadaPor === 'function' && bloqueadaPor(t).length ? 1 : 0;
+  return ordenar([...new Map(lista.map(t => [t.id, t])).values()]).sort((a, b) => preso(a) - preso(b));
+}
+function resumoDoDia(n, atr, urg = 0) {
+  if (!n && !atr && !urg) return 'Dia limpo. Bom momento para adiantar algo da esteira.';
   const p = [];
+  if (urg) p.push(`Comece pelas <b>${urg}</b> urgente${urg > 1 ? 's' : ''}`);
   if (n) p.push(`<b>${n}</b> tarefa${n > 1 ? 's' : ''} para hoje`);
   if (atr) p.push(`<b>${atr}</b> atrasada${atr > 1 ? 's' : ''}`);
   return p.join(' e ') + '. Uma de cada vez.';
