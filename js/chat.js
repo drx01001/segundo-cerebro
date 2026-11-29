@@ -68,7 +68,9 @@ Quando uma linha de raciocínio fechar (ou ele pedir), use as ferramentas:
 
 Acompanhamento: quando a mensagem trouxer a etiqueta [check-in], cobre o andamento com base nas tarefas atrasadas, de hoje e em processo. Pergunte o que travou e o que muda no plano, e atualize a esteira com o que ele responder.
 
-Limites: você não acessa contas, sites nem ferramentas fora do app. Se ele pedir para conectar UTMify, anúncios, bancos ou outras contas, explique o que dá para fazer aqui (importar relatórios na aba Operações) e o que exigiria uma integração feita no código do app.
+Operações (vendas e anúncios): use "ver_operacoes" sempre que o assunto envolver faturamento, gasto, ROAS, CPA, campanhas ou se a operação está dando lucro. Analise os números sem tomar partido: aponte campanhas que gastam sem vender, ROAS abaixo de 1, CPA acima do ticket, tendência contra o período anterior e dados velhos (veja "ultima_data_com_dados"). Lembre que o lucro mostrado não desconta taxas, impostos nem custo do produto; peça esses números quando importarem. Use "criar_operacao" para cadastrar uma operação e os links das campanhas ativas ou painéis que ele te passar.
+
+Limites: você não acessa contas, sites nem ferramentas fora do app. Se ele pedir para conectar UTMify, Meta Ads, Hotmart ou outras contas, diga com clareza: hoje a ligação é por relatório (ele exporta o CSV ou Excel por dia na plataforma e importa em Operações › Importar relatório, que substitui o período sem duplicar). Conexão automática exige um servidor intermediário com o token dele, feito no código do app. Ofereça cadastrar a operação e os links com "criar_operacao" e cobre a importação diária.
 ${ajustes.sobreMim ? '\nSobre o usuário (escrito por ele):\n' + ajustes.sobreMim : ''}`;
 }
 
@@ -80,6 +82,8 @@ const FERRAMENTAS = [
   { name: 'criar_plano_de_acao', description: 'Cria tarefas na esteira de um tópico, em ordem, com urgência, datas, links nas notas e dependências. Cada tarefa tem uma "ref" curta; "depende_de" aceita refs desta mesma chamada ou ids de tarefas existentes.', input_schema: { type: 'object', properties: { topico: { type: 'string' }, tarefas: { type: 'array', items: { type: 'object', properties: { ref: { type: 'string' }, nome: { type: 'string' }, etapa: { type: 'string', enum: ['ideia', 'fazer', 'processo', 'pausada'] }, urgencia: { type: 'string', enum: ['urgente', 'alta', 'media', 'baixa'] }, data: { type: 'string', description: 'AAAA-MM-DD (opcional)' }, horario: { type: 'string', description: 'HH:MM (opcional)' }, notas: { type: 'string', description: 'Orientação direta e links (opcional)' }, depende_de: { type: 'array', items: { type: 'string' } } }, required: ['ref', 'nome', 'urgencia'] } } }, required: ['topico', 'tarefas'] } },
   { name: 'definir_como_desenvolver', description: 'Escreve ou complementa o texto "Como pretendo desenvolver" de um tópico (visão, estratégia, passo a passo).', input_schema: { type: 'object', properties: { topico: { type: 'string' }, texto_markdown: { type: 'string' }, modo: { type: 'string', enum: ['substituir', 'acrescentar'] } }, required: ['topico', 'texto_markdown', 'modo'] } },
   { name: 'atualizar_tarefa', description: 'Altera uma tarefa existente pelo id: nome, etapa, urgência, data, horário ou notas.', input_schema: { type: 'object', properties: { id: { type: 'number' }, nome: { type: 'string' }, etapa: { type: 'string', enum: ['ideia', 'fazer', 'processo', 'pausada', 'finalizada'] }, urgencia: { type: 'string', enum: ['urgente', 'alta', 'media', 'baixa'] }, data: { type: 'string' }, horario: { type: 'string' }, notas: { type: 'string' } }, required: ['id'] } },
+  { name: 'ver_operacoes', description: 'Lê os números importados das operações (vendas e anúncios): faturamento, gasto, lucro, ROAS, CPA, vendas, por operação, por campanha e por dia, comparando com o período anterior.', input_schema: { type: 'object', properties: { operacao: { type: 'string', description: 'Nome da operação (opcional; sem ela, todas).' }, dias: { type: 'number', description: 'Janela em dias, de 1 a 365 (padrão 30).' } } } },
+  { name: 'criar_operacao', description: 'Cadastra uma operação (ou atualiza uma existente pelo nome) e adiciona links de campanhas ativas, painéis ou gerenciadores. Pode ligar a operação a um tópico.', input_schema: { type: 'object', properties: { nome: { type: 'string' }, topico: { type: 'string', description: 'Tópico ligado (opcional).' }, links: { type: 'array', items: { type: 'object', properties: { nome: { type: 'string' }, url: { type: 'string' } }, required: ['url'] } } }, required: ['nome'] } },
 ].map(t => ({ ...t, eager_input_streaming: true }));
 
 const URG_DE = { urgente: 'urg', alta: 'high', media: 'med', média: 'med', baixa: 'low' };
@@ -110,6 +114,13 @@ function executar(nome, inp, acoes) {
         tarefas: tasks.filter(t => t.topic === tp.id).map(t => ({ id: t.id, nome: t.name, etapa: t.status, urgencia: URG[t.priority]?.label, data: t.due || null, horario: t.time || null, depende_de: t.dependsOn || [], notas: (t.notes || '').slice(0, 200) })),
       })),
     };
+  }
+  if (nome === 'ver_operacoes') return resumoOperacoes(inp.operacao, Math.min(365, Math.max(1, Math.round(+inp.dias || 30))));
+  if (nome === 'criar_operacao') {
+    if ((inp.links || []).some(l => !/^https?:\/\//.test(l?.url || ''))) return { erro: 'cada link precisa de url começando com http:// ou https://' };
+    const o = criarOperacaoPeloChat(inp.nome, inp.links, inp.topico);
+    acoes.push({ ic: 'chart-no-axes-combined', txt: `Operação: ${o.nome}${o.links.length ? ` (${o.links.length} link(s))` : ''}`, abrir: `currentTopic=null;openView('operacoes')` });
+    return { ok: true, operacao: o.nome, links: o.links };
   }
   if (nome === 'criar_topico') {
     if (acharTopico(inp.nome)) return { ok: true, aviso: 'já existia', topico: acharTopico(inp.nome).name };
@@ -180,7 +191,7 @@ async function enviarMensagem(texto, checkin = false) {
   salvarConversas(); enviando = true; renderChat();
 
   // foto dos dados para poder desfazer o que esta resposta mudar
-  const antes = JSON.stringify({ topics, pages, tasks });
+  const antes = JSON.stringify({ topics, pages, tasks, opsLista: ops.lista });
   try {
     const Anthropic = await sdk();
     const client = new Anthropic({ apiKey: ajustes.claudeKey, dangerouslyAllowBrowser: true });
@@ -234,7 +245,7 @@ async function enviarMensagem(texto, checkin = false) {
 function desfazerResposta(i) {
   const c = conversa(); const r = c?.vis[i]; if (!r?.desfazer) return;
   if (!confirm('Desfazer o que esta resposta criou ou alterou no Segundo Cérebro?')) return;
-  const d = JSON.parse(r.desfazer); topics = d.topics; pages = d.pages; tasks = d.tasks;
+  const d = JSON.parse(r.desfazer); topics = d.topics; pages = d.pages; tasks = d.tasks; if (d.opsLista) { ops.lista = d.opsLista; salvarOps(); }
   saveData(); delete r.desfazer; r.desfeito = true; salvarConversas(); rerender(); renderChat(); showToast('Desfeito');
 }
 
@@ -243,7 +254,7 @@ function resumoCheckin() {
   const h = hojeISO(), ab = tasks.filter(abertas);
   const atr = ordenar(ab.filter(t => t.due && t.due < h)), hoje = ordenar(ab.filter(t => t.due === h)), proc = ordenar(tasks.filter(t => t.status === 'processo'));
   const l = (titulo, xs) => xs.length ? `**${titulo}:**\n` + xs.slice(0, 6).map(t => `- ${t.name} (${URG[t.priority].label}${t.due ? ', ' + dataBR(t.due) : ''})`).join('\n') : '';
-  return [l('Atrasadas', atr), l('Para hoje', hoje), l('Em processo', proc)].filter(Boolean).join('\n\n') || 'Nada atrasado nem marcado para hoje.';
+  return [l('Atrasadas', atr), l('Para hoje', hoje), l('Em processo', proc), window.resumoOpsCheckin?.()].filter(Boolean).join('\n\n') || 'Nada atrasado nem marcado para hoje.';
 }
 function iniciarCheckin() {
   const c = novaConversa('Check-in ' + new Date().toLocaleDateString('pt-BR'));

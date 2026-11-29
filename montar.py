@@ -181,6 +181,7 @@ s = re.sub(r'<aside id="sidebar">.*?</aside>', f'''<aside id="sidebar">
         <div class="sb-label">Agora</div>
         <button class="nav-item" data-view="hoje" onclick="openView('hoje')">{ICON('sun')}<span>Hoje</span><span class="nav-badge" id="nav-hoje-badge"></span></button>
         <button class="nav-item" data-view="chat" onclick="openView('chat')">{ICON('message-square-text')}<span>Chat de ideias</span><span class="nav-ia">IA</span></button>
+        <button class="nav-item" data-view="operacoes" onclick="currentTopic=null;openView('operacoes')">{ICON('chart-no-axes-combined')}<span>Operações</span></button>
         <button class="nav-item" data-view="kanban" onclick="currentTopic=null;openView('kanban')">{ICON('square-kanban')}<span>Esteira geral</span></button>
         <button class="nav-item" data-view="calendar" onclick="openView('calendar')">{ICON('calendar-days')}<span>Calendário</span></button>
         <button class="nav-item" data-view="table" onclick="openView('table')">{ICON('table-2')}<span>Tabela</span></button>
@@ -379,10 +380,12 @@ troca('''<button class="cover-tab active" onclick="switchCoverTab('gradients', t
 troca('</body>', f'''<link rel="stylesheet" href="css/tema.css?v={VERSAO}" />
 <link rel="stylesheet" href="css/topico.css?v={VERSAO}" />
 <link rel="stylesheet" href="css/chat.css?v={VERSAO}" />
+<link rel="stylesheet" href="css/operacoes.css?v={VERSAO}" />
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="js/cerebro.js?v={VERSAO}"></script>
 <script src="js/topico.js?v={VERSAO}"></script>
+<script src="js/operacoes.js?v={VERSAO}"></script>
 <script src="js/chat.js?v={VERSAO}"></script>
 <script src="js/google.js?v={VERSAO}"></script>
 </body>''')

@@ -376,11 +376,11 @@ function openView(type) {
   document.getElementById('view-panel').style.display = 'flex';
   const tp = topicoDe(currentTopic);
   if ((type === 'topico' || type === 'embed') && !tp) type = currentView = 'hoje';
-  const nomes = { chat: 'Chat de ideias', hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário', topico: tp?.name, embed: tp?.name };
+  const nomes = { operacoes: 'Operações', chat: 'Chat de ideias', hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário', topico: tp?.name, embed: tp?.name };
   const vt = document.getElementById('view-title');
   vt.innerHTML = (tp && type !== 'hoje' ? tileTopico(tp) : '') + esc(nomes[type] || type);
   vt.style.display = type === 'hoje' || type === 'chat' ? 'none' : '';
-  document.getElementById('view-tabs').style.display = type === 'chat' ? 'none' : '';
+  document.getElementById('view-tabs').style.display = type === 'chat' || type === 'operacoes' ? 'none' : '';
   document.getElementById('view-panel').classList.toggle('modo-chat', type === 'chat');   // no Hoje, a saudação faz o papel de título
   document.getElementById('bc-current').textContent = (tp && type !== 'hoje' ? tp.name + ' › ' : '') + ({ kanban: tp ? 'Esteira' : nomes.kanban, topico: 'Painel', embed: '' }[type] ?? nomes[type]);
   const tabsEl = document.getElementById('view-tabs');
@@ -397,6 +397,7 @@ function openView(type) {
   else if (type === 'hoje') renderHoje();
   else if (type === 'topico') renderTopico();
   else if (type === 'chat') renderChat();
+  else if (type === 'operacoes') renderOperacoes();
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === type && !(type === 'kanban' && currentTopic)));
   renderSidebar();
   icones();
@@ -900,7 +901,7 @@ async function exportData() {
     const r = new FileReader(); r.onload = () => ok({ ...a, blob: undefined, dataURL: r.result }); r.readAsDataURL(a.blob);
   })));
   const aj = { ...ajustes }; delete aj.claudeKey;
-  const db = { version: 4, exportedAt: new Date().toISOString(), appName: 'SegundoCerebro', topics, pages, tasks, ajustes: aj, arquivos };
+  const db = { version: 4, exportedAt: new Date().toISOString(), appName: 'SegundoCerebro', topics, pages, tasks, ajustes: aj, arquivos, operacoes: ops };
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -920,6 +921,7 @@ function importData(event) {
       if (!confirm(`Importar ${db.pages.length} páginas e ${db.tasks.length} tarefas?\n\nIsso substitui tudo o que está aqui agora.`)) return;
       topics = db.topics || topics; pages = db.pages; tasks = db.tasks;
       (db.arquivos || []).forEach(a => fetch(a.dataURL).then(r => r.blob()).then(blob => { const c = { ...a, blob }; delete c.dataURL; ArqDB.salvar(c); }));
+      if (db.operacoes) { ops = db.operacoes; salvarOps(); }
       if (db.ajustes) { ajustes = { ...ajustes, ...db.ajustes }; salvarAjustesLocal(); }
       saveData(); loadData(); currentTopic = null; openView('hoje');
       showToast('Backup restaurado');
