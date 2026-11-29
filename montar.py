@@ -1,6 +1,7 @@
 """Gera index.html a partir do luminary.html original (MIT), com a camada do Segundo Cérebro.
 Rodar de novo sempre que o luminary.html mudar: python montar.py"""
-import re, pathlib
+import re, pathlib, time
+VERSAO = time.strftime('%Y%m%d%H%M')
 
 base = pathlib.Path(__file__).parent
 s = (base / 'luminary.html').read_text(encoding='utf-8')
@@ -156,9 +157,189 @@ for a, b in [("'Saved ✓'", "'Salvo ✓'"), ("'Saved'", "'Salvo'"), ("'Saving�
              ("prompt('Enter URL:')", "prompt('Link (URL):')"), (" min read'", " min de leitura'")]:
     troca(a, b, False)
 
+# ═══ estrutura nova (identidade Ônix & Ouro) ═══
+ICON = lambda n, c='': f'<i data-lucide="{n}" class="ic {c}"></i>'
+
+s = re.sub(r'<aside id="sidebar">.*?</aside>', f'''<aside id="sidebar">
+    <div class="sb-brand">
+      <div class="sb-logo">{ICON('brain')}</div>
+      <div class="sb-brand-txt">
+        <div class="sb-name">Segundo Cérebro</div>
+        <div class="sb-tag" id="sb-tag">Foco · Constância · Execução</div>
+      </div>
+      <button class="sb-icon-btn" onclick="toggleSidebar()" title="Recolher menu">{ICON('panel-left-close')}</button>
+    </div>
+
+    <label class="sb-search">
+      {ICON('search')}
+      <input type="text" id="search-input" placeholder="Buscar páginas" oninput="filterPages(this.value)" />
+      <kbd>Ctrl K</kbd>
+    </label>
+
+    <div class="sb-scroll">
+      <div class="sb-section">
+        <div class="sb-label">Agora</div>
+        <button class="nav-item" data-view="hoje" onclick="openView('hoje')">{ICON('sun')}<span>Hoje</span><span class="nav-badge" id="nav-hoje-badge"></span></button>
+        <button class="nav-item" data-view="kanban" onclick="currentTopic=null;openView('kanban')">{ICON('square-kanban')}<span>Esteira geral</span></button>
+        <button class="nav-item" data-view="calendar" onclick="openView('calendar')">{ICON('calendar-days')}<span>Calendário</span></button>
+        <button class="nav-item" data-view="table" onclick="openView('table')">{ICON('table-2')}<span>Tabela</span></button>
+      </div>
+
+      <div class="sb-section">
+        <div class="sb-label">
+          <span>Tópicos</span>
+          <button class="sb-mini-btn" onclick="abrirTopico()" title="Novo tópico">{ICON('plus')}</button>
+        </div>
+        <div id="pages-list"></div>
+      </div>
+    </div>
+
+    <div class="sb-bottom">
+      <button class="sb-google" id="sb-google" onclick="clicarGoogle()">
+        <span class="g-logo"><svg viewBox="0 0 48 48" width="16" height="16"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg></span>
+        <span class="g-txt"><b id="g-titulo">Conectar Google Agenda</b><small id="g-sub">Tarefas viram eventos e lembretes</small></span>
+        <span class="g-dot" id="g-dot"></span>
+      </button>
+      <div class="sb-tools">
+        <button class="sb-tool" onclick="exportData()" title="Salvar backup">{ICON('download')}<span>Backup</span></button>
+        <button class="sb-tool" onclick="triggerImport()" title="Restaurar backup">{ICON('upload')}<span>Restaurar</span></button>
+        <button class="sb-tool" onclick="abrirAjustes()" title="Ajustes">{ICON('settings-2')}<span>Ajustes</span></button>
+      </div>
+      <input type="file" id="import-file" accept=".json,.lmn" style="display:none" onchange="importData(event)" />
+    </div>
+  </aside>
+  <div id="sb-backdrop" onclick="toggleSidebar()"></div>''', s, count=1, flags=re.S)
+
+s = re.sub(r'<header id="topbar">.*?</header>', f'''<header id="topbar">
+      <div class="topbar-left">
+        <button class="tb-icon" onclick="toggleSidebar()" title="Menu">{ICON('panel-left')}</button>
+        <button class="tb-icon hide-sm" onclick="goBack()" title="Voltar">{ICON('chevron-left')}</button>
+        <button class="tb-icon hide-sm" onclick="goForward()" title="Avançar">{ICON('chevron-right')}</button>
+        <div class="breadcrumb">
+          <span class="bc-root">Segundo Cérebro</span>
+          {ICON('chevron-right', 'bc-sep')}
+          <span id="bc-current">Hoje</span>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <button class="tb-icon" id="fav-btn" onclick="toggleFavorite()" title="Favoritar página">{ICON('star')}</button>
+        <button class="tb-icon hide-sm" onclick="printPage()" title="Imprimir">{ICON('printer')}</button>
+        <button class="tb-icon hide-sm" id="shortcuts-toggle" onclick="toggleShortcuts()" title="Atalhos">{ICON('keyboard')}</button>
+        <button class="btn-gold" onclick="openTaskModal(null)">{ICON('plus')}<span>Nova tarefa</span></button>
+      </div>
+    </header>''', s, count=1, flags=re.S)
+
+# modal de tarefa com seletores visuais
+s = re.sub(r'<!-- Task Modal -->.*?<!-- Share Modal -->', f'''<!-- Task Modal -->
+  <div class="modal-overlay" id="task-modal">
+    <div class="modal modal-task">
+      <div class="modal-head">
+        <div class="modal-title" id="task-modal-title">Nova tarefa</div>
+        <button class="tb-icon" onclick="closeModal('task-modal')" title="Fechar">{ICON('x')}</button>
+      </div>
+      <input type="text" id="task-name" class="input-title" placeholder="O que precisa ser feito?" onkeydown="if(event.key==='Enter')confirmTask()" />
+      <label>Etapa</label>
+      <input type="hidden" id="task-status" />
+      <div class="seg" id="seg-status"></div>
+      <label>Urgência</label>
+      <input type="hidden" id="task-priority" />
+      <div class="seg" id="seg-priority"></div>
+      <div class="modal-row three">
+        <div><label>Tópico</label><select id="task-topic"></select></div>
+        <div><label>Data</label><input type="date" id="task-due" /></div>
+        <div><label>Horário</label><input type="time" id="task-time" /></div>
+      </div>
+      <label>Anotações</label>
+      <textarea id="task-notes" placeholder="Detalhes, links, próximo passo…"></textarea>
+      <div class="gsync" id="task-gsync"></div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="task-delete-btn" onclick="deleteTask(editingTaskId)">{ICON('trash-2')} Apagar</button>
+        <span class="grow"></span>
+        <button class="btn btn-ghost" onclick="closeModal('task-modal')">Cancelar</button>
+        <button class="btn btn-primary" id="task-confirm-btn" onclick="confirmTask()">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topic Modal -->
+  <div class="modal-overlay" id="topic-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="topic-modal-title">Novo tópico</div>
+        <button class="tb-icon" onclick="closeModal('topic-modal')" title="Fechar">{ICON('x')}</button>
+      </div>
+      <label>Nome</label>
+      <input type="text" id="topic-name" placeholder="Ex.: Consórcio, Saúde, Estudos…" onkeydown="if(event.key==='Enter')salvarTopico()" />
+      <label>Ícone</label>
+      <div class="icon-grid" id="topic-icons"></div>
+      <label>Cor</label>
+      <div class="color-row" id="topic-colors"></div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="topic-delete-btn" onclick="deleteTopic(editandoTopico)">{ICON('trash-2')} Apagar</button>
+        <span class="grow"></span>
+        <button class="btn btn-ghost" onclick="closeModal('topic-modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarTopico()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Share Modal -->''', s, count=1, flags=re.S)
+
+# ajustes: nome, capa do Hoje e Google
+s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Modal -->
+  <div class="modal-overlay" id="settings-modal">
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div class="modal-title">Ajustes</div>
+        <button class="tb-icon" onclick="closeModal('settings-modal')" title="Fechar">{ICON('x')}</button>
+      </div>
+      <label>Como você quer ser chamado?</label>
+      <input type="text" id="aj-nome" placeholder="Seu nome ou apelido" />
+      <label>Frase do menu</label>
+      <input type="text" id="aj-tag" placeholder="Foco · Constância · Execução" />
+      <div class="aj-google">
+        <div class="aj-google-head"><span class="g-logo">G</span><b>Google Agenda</b><span class="pill" id="aj-g-status">Desconectado</span></div>
+        <p>Com a conta ligada, toda tarefa com data vira evento na sua agenda (com o lembrete do celular), e seus compromissos aparecem no Hoje e no Calendário.</p>
+        <label>ID do cliente OAuth do Google</label>
+        <input type="text" id="aj-client" placeholder="xxxxxxxx.apps.googleusercontent.com" spellcheck="false" />
+        <label class="check"><input type="checkbox" id="aj-autosync" checked /> Enviar automaticamente as tarefas com data para a agenda</label>
+        <details class="guia"><summary>Como conseguir o ID (uma vez só, uns 5 minutos)</summary>
+          <ol>
+            <li>Entre em <b>console.cloud.google.com</b> com sua conta Google e crie um projeto (ex.: “Segundo Cérebro”).</li>
+            <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b>.</li>
+            <li>Em <b>Tela de consentimento OAuth</b>, escolha <b>Externo</b>, preencha nome e e-mail e, em <b>Usuários de teste</b>, adicione o seu e-mail.</li>
+            <li>Em <b>Credenciais → Criar credenciais → ID do cliente OAuth</b>, tipo <b>Aplicativo da Web</b>. Em <b>Origens JavaScript autorizadas</b>, adicione <code id="aj-origem"></code>.</li>
+            <li>Copie o <b>ID do cliente</b> e cole aqui. Pronto: clique em Conectar.</li>
+          </ol>
+        </details>
+        <div class="aj-google-btns">
+          <button class="btn btn-ghost" id="aj-desconectar" onclick="desconectarGoogle()">Desconectar</button>
+          <button class="btn btn-primary" onclick="salvarAjustes(true)">Salvar e conectar</button>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <span class="grow"></span>
+        <button class="btn btn-ghost" onclick="closeModal('settings-modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarAjustes(false)">Salvar</button>
+      </div>
+    </div>
+  </div>
+''', s, count=1, flags=re.S)
+
+troca('<link rel="preconnect" href="https://fonts.googleapis.com" />', '''<link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet" />''')
+
+# capas motivacionais como primeira aba do seletor
+troca('''<button class="cover-tab active" onclick="switchCoverTab('gradients', this)">Degradês</button>''',
+      '''<button class="cover-tab active" onclick="switchCoverTab('motiv', this)">Motivacionais</button>
+        <button class="cover-tab" onclick="switchCoverTab('gradients', this)">Degradês</button>''')
+
 # estilo e script próprios
-troca('</body>', '''<link rel="stylesheet" href="css/cerebro.css" />
-<script src="js/cerebro.js"></script>
+troca('</body>', f'''<link rel="stylesheet" href="css/tema.css?v={VERSAO}" />
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="js/cerebro.js?v={VERSAO}"></script>
+<script src="js/google.js?v={VERSAO}"></script>
 </body>''')
 
 (base / 'index.html').write_text(s, encoding='utf-8')

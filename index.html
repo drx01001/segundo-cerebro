@@ -11,6 +11,7 @@
   <meta name="theme-color" content="#0f0f12" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:ital,opsz,wght@0,9..144,500;0,9..144,600;1,9..144,400&display=swap" rel="stylesheet" />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,wght@0,300;0,600;0,700;1,300&family=Syne:wght@400;500;600;700&family=Fira+Code:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" />
   <style>
@@ -956,43 +957,54 @@ kbd {
 
   <!-- ══ SIDEBAR ══ -->
   <aside id="sidebar">
-    <div class="sidebar-header">
-      <div class="ws-logo"><span>✦</span></div>
-      <div class="ws-info">
-        <div class="ws-name">Segundo Cérebro</div>
-        <div class="ws-badge">Organização pessoal</div>
+    <div class="sb-brand">
+      <div class="sb-logo"><i data-lucide="brain" class="ic "></i></div>
+      <div class="sb-brand-txt">
+        <div class="sb-name">Segundo Cérebro</div>
+        <div class="sb-tag" id="sb-tag">Foco · Constância · Execução</div>
       </div>
-      <button class="icon-btn" id="collapse-btn" onclick="toggleSidebar()" title="Collapse"><i class="fa fa-sidebar"></i>☰</button>
+      <button class="sb-icon-btn" onclick="toggleSidebar()" title="Recolher menu"><i data-lucide="panel-left-close" class="ic "></i></button>
     </div>
 
-    <div class="sidebar-search">
-      <i class="fa fa-search"></i>
-      <input type="text" id="search-input" placeholder="Buscar páginas  (Ctrl+K)" oninput="filterPages(this.value)" />
-    </div>
+    <label class="sb-search">
+      <i data-lucide="search" class="ic "></i>
+      <input type="text" id="search-input" placeholder="Buscar páginas" oninput="filterPages(this.value)" />
+      <kbd>Ctrl K</kbd>
+    </label>
 
-    <nav class="sidebar-nav">
-      <div class="nav-label">Organização</div>
-      <div class="nav-item" data-view="hoje" onclick="openView('hoje')"><i class="fa fa-sun"></i><span>Hoje</span><span class="nav-badge" id="nav-hoje-badge"></span></div>
-      <div class="nav-item" data-view="kanban" onclick="currentTopic=null;openView('kanban')"><i class="fa fa-columns"></i><span>Esteira (tudo)</span></div>
-      <div class="nav-item" data-view="calendar" onclick="openView('calendar')"><i class="fa fa-calendar-alt"></i><span>Calendário</span></div>
-      <div class="nav-item" data-view="table" onclick="openView('table')"><i class="fa fa-table"></i><span>Tabela</span></div>
-    </nav>
-
-    <div class="sidebar-pages">
-      <div class="nav-label">
-        Tópicos
-        <button class="inline-btn" onclick="addTopic()" title="Novo tópico"><i class="fa fa-plus"></i></button>
+    <div class="sb-scroll">
+      <div class="sb-section">
+        <div class="sb-label">Agora</div>
+        <button class="nav-item" data-view="hoje" onclick="openView('hoje')"><i data-lucide="sun" class="ic "></i><span>Hoje</span><span class="nav-badge" id="nav-hoje-badge"></span></button>
+        <button class="nav-item" data-view="kanban" onclick="currentTopic=null;openView('kanban')"><i data-lucide="square-kanban" class="ic "></i><span>Esteira geral</span></button>
+        <button class="nav-item" data-view="calendar" onclick="openView('calendar')"><i data-lucide="calendar-days" class="ic "></i><span>Calendário</span></button>
+        <button class="nav-item" data-view="table" onclick="openView('table')"><i data-lucide="table-2" class="ic "></i><span>Tabela</span></button>
       </div>
-      <div id="pages-list"></div>
+
+      <div class="sb-section">
+        <div class="sb-label">
+          <span>Tópicos</span>
+          <button class="sb-mini-btn" onclick="abrirTopico()" title="Novo tópico"><i data-lucide="plus" class="ic "></i></button>
+        </div>
+        <div id="pages-list"></div>
+      </div>
     </div>
 
-    <div class="sidebar-footer">
-      <button class="import-btn" onclick="triggerImport()">
-        <i class="fa fa-file-import"></i> Restaurar backup
+    <div class="sb-bottom">
+      <button class="sb-google" id="sb-google" onclick="clicarGoogle()">
+        <span class="g-logo"><svg viewBox="0 0 48 48" width="16" height="16"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.2l7.9 6.2C12.5 13.6 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/><path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.2C1 16.6 0 20.2 0 24s1 7.4 2.7 10.8l7.9-6.2z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.2C6.6 42.6 14.6 48 24 48z"/></svg></span>
+        <span class="g-txt"><b id="g-titulo">Conectar Google Agenda</b><small id="g-sub">Tarefas viram eventos e lembretes</small></span>
+        <span class="g-dot" id="g-dot"></span>
       </button>
+      <div class="sb-tools">
+        <button class="sb-tool" onclick="exportData()" title="Salvar backup"><i data-lucide="download" class="ic "></i><span>Backup</span></button>
+        <button class="sb-tool" onclick="triggerImport()" title="Restaurar backup"><i data-lucide="upload" class="ic "></i><span>Restaurar</span></button>
+        <button class="sb-tool" onclick="abrirAjustes()" title="Ajustes"><i data-lucide="settings-2" class="ic "></i><span>Ajustes</span></button>
+      </div>
       <input type="file" id="import-file" accept=".json,.lmn" style="display:none" onchange="importData(event)" />
     </div>
   </aside>
+  <div id="sb-backdrop" onclick="toggleSidebar()"></div>
 
   <!-- ══ MAIN ══ -->
   <main id="main">
@@ -1000,21 +1012,20 @@ kbd {
     <!-- TOPBAR -->
     <header id="topbar">
       <div class="topbar-left">
-        <button class="icon-btn" onclick="toggleSidebar()"><i class="fa fa-bars"></i></button>
-        <button class="icon-btn" onclick="goBack()"><i class="fa fa-chevron-left"></i></button>
-        <button class="icon-btn" onclick="goForward()"><i class="fa fa-chevron-right"></i></button>
+        <button class="tb-icon" onclick="toggleSidebar()" title="Menu"><i data-lucide="panel-left" class="ic "></i></button>
+        <button class="tb-icon hide-sm" onclick="goBack()" title="Voltar"><i data-lucide="chevron-left" class="ic "></i></button>
+        <button class="tb-icon hide-sm" onclick="goForward()" title="Avançar"><i data-lucide="chevron-right" class="ic "></i></button>
         <div class="breadcrumb">
           <span class="bc-root">Segundo Cérebro</span>
-          <i class="fa fa-chevron-right bc-sep"></i>
+          <i data-lucide="chevron-right" class="ic bc-sep"></i>
           <span id="bc-current">Hoje</span>
         </div>
       </div>
       <div class="topbar-right">
-        <button class="tb-action" id="fav-btn" onclick="toggleFavorite()"><i class="fa fa-star"></i></button>
-        <button class="tb-action" onclick="exportData()"><i class="fa fa-download"></i> Backup</button>
-        <button class="tb-action" onclick="printPage()"><i class="fa fa-print"></i> Imprimir</button>
-        <button class="tb-action" id="shortcuts-toggle" onclick="toggleShortcuts()"><i class="fa fa-keyboard"></i></button>
-        <button class="tb-action" onclick="showModal('settings-modal')"><i class="fa fa-cog"></i></button>
+        <button class="tb-icon" id="fav-btn" onclick="toggleFavorite()" title="Favoritar página"><i data-lucide="star" class="ic "></i></button>
+        <button class="tb-icon hide-sm" onclick="printPage()" title="Imprimir"><i data-lucide="printer" class="ic "></i></button>
+        <button class="tb-icon hide-sm" id="shortcuts-toggle" onclick="toggleShortcuts()" title="Atalhos"><i data-lucide="keyboard" class="ic "></i></button>
+        <button class="btn-gold" onclick="openTaskModal(null)"><i data-lucide="plus" class="ic "></i><span>Nova tarefa</span></button>
       </div>
     </header>
 
@@ -1108,7 +1119,8 @@ kbd {
     <div class="modal cover-modal">
       <div class="modal-title"><i class="fa fa-image"></i> Capa da página</div>
       <div class="cover-tabs">
-        <button class="cover-tab active" onclick="switchCoverTab('gradients', this)">Degradês</button>
+        <button class="cover-tab active" onclick="switchCoverTab('motiv', this)">Motivacionais</button>
+        <button class="cover-tab" onclick="switchCoverTab('gradients', this)">Degradês</button>
         <button class="cover-tab" onclick="switchCoverTab('colors', this)">Cores</button>
         <button class="cover-tab" onclick="switchCoverTab('upload', this)">Enviar imagem</button>
         <button class="cover-tab" onclick="switchCoverTab('url', this)">Link da imagem</button>
@@ -1176,39 +1188,53 @@ kbd {
 
   <!-- Task Modal -->
   <div class="modal-overlay" id="task-modal">
-    <div class="modal">
-      <div class="modal-title" id="task-modal-title">✅ Nova tarefa</div>
-      <label>O que precisa ser feito?</label>
-      <input type="text" id="task-name" placeholder="Ex.: ligar para o cliente" onkeydown="if(event.key==='Enter')confirmTask()" />
-      <div class="modal-row">
-        <div><label>Tópico</label><select id="task-topic"></select></div>
-        <div><label>Etapa</label>
-          <select id="task-status">
-            <option value="ideia">💡 Ideias</option>
-            <option value="fazer">📌 Falta fazer</option>
-            <option value="processo">⚙️ Em processo</option>
-            <option value="pausada">⏸️ Pausadas</option>
-            <option value="finalizada">✅ Finalizadas</option>
-          </select></div>
+    <div class="modal modal-task">
+      <div class="modal-head">
+        <div class="modal-title" id="task-modal-title">Nova tarefa</div>
+        <button class="tb-icon" onclick="closeModal('task-modal')" title="Fechar"><i data-lucide="x" class="ic "></i></button>
       </div>
+      <input type="text" id="task-name" class="input-title" placeholder="O que precisa ser feito?" onkeydown="if(event.key==='Enter')confirmTask()" />
+      <label>Etapa</label>
+      <input type="hidden" id="task-status" />
+      <div class="seg" id="seg-status"></div>
       <label>Urgência</label>
-      <select id="task-priority">
-        <option value="urg">🔴 Urgente</option>
-        <option value="high">🟠 Alta</option>
-        <option value="med">🟡 Média</option>
-        <option value="low">🟢 Baixa</option>
-      </select>
-      <div class="modal-row">
+      <input type="hidden" id="task-priority" />
+      <div class="seg" id="seg-priority"></div>
+      <div class="modal-row three">
+        <div><label>Tópico</label><select id="task-topic"></select></div>
         <div><label>Data</label><input type="date" id="task-due" /></div>
-        <div><label>Horário (opcional)</label><input type="time" id="task-time" /></div>
+        <div><label>Horário</label><input type="time" id="task-time" /></div>
       </div>
       <label>Anotações</label>
       <textarea id="task-notes" placeholder="Detalhes, links, próximo passo…"></textarea>
+      <div class="gsync" id="task-gsync"></div>
       <div class="modal-footer">
-        <button class="btn btn-ghost" id="task-delete-btn" style="margin-right:auto;color:var(--red)" onclick="deleteTask(editingTaskId)"><i class="fa fa-trash"></i> Apagar</button>
-        <a class="btn btn-ghost" id="task-gcal-btn" target="_blank" rel="noopener">📅 Pôr no Google Agenda</a>
+        <button class="btn btn-danger" id="task-delete-btn" onclick="deleteTask(editingTaskId)"><i data-lucide="trash-2" class="ic "></i> Apagar</button>
+        <span class="grow"></span>
         <button class="btn btn-ghost" onclick="closeModal('task-modal')">Cancelar</button>
         <button class="btn btn-primary" id="task-confirm-btn" onclick="confirmTask()">Adicionar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Topic Modal -->
+  <div class="modal-overlay" id="topic-modal">
+    <div class="modal">
+      <div class="modal-head">
+        <div class="modal-title" id="topic-modal-title">Novo tópico</div>
+        <button class="tb-icon" onclick="closeModal('topic-modal')" title="Fechar"><i data-lucide="x" class="ic "></i></button>
+      </div>
+      <label>Nome</label>
+      <input type="text" id="topic-name" placeholder="Ex.: Consórcio, Saúde, Estudos…" onkeydown="if(event.key==='Enter')salvarTopico()" />
+      <label>Ícone</label>
+      <div class="icon-grid" id="topic-icons"></div>
+      <label>Cor</label>
+      <div class="color-row" id="topic-colors"></div>
+      <div class="modal-footer">
+        <button class="btn btn-danger" id="topic-delete-btn" onclick="deleteTopic(editandoTopico)"><i data-lucide="trash-2" class="ic "></i> Apagar</button>
+        <span class="grow"></span>
+        <button class="btn btn-ghost" onclick="closeModal('topic-modal')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarTopico()">Salvar</button>
       </div>
     </div>
   </div>
@@ -1234,27 +1260,43 @@ kbd {
 
   <!-- Settings Modal -->
   <div class="modal-overlay" id="settings-modal">
-    <div class="modal">
-      <div class="modal-title">⚙️ Ajustes</div>
-      <label>Nome</label>
-      <input type="text" id="ws-name-input" value="Segundo Cérebro" />
-      <label>Fonte do editor</label>
-      <select id="font-style-sel" onchange="changeFont(this.value)">
-        <option value="syne">Syne (Default)</option>
-        <option value="serif">Fraunces (Serif)</option>
-        <option value="mono">Fira Code (Mono)</option>
-      </select>
-      <label>Largura do editor</label>
-      <select id="fullwidth-sel" onchange="toggleFullWidth(this.value)">
-        <option value="no">Centralizado</option>
-        <option value="yes">Largura total</option>
-      </select>
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <div class="modal-title">Ajustes</div>
+        <button class="tb-icon" onclick="closeModal('settings-modal')" title="Fechar"><i data-lucide="x" class="ic "></i></button>
+      </div>
+      <label>Como você quer ser chamado?</label>
+      <input type="text" id="aj-nome" placeholder="Seu nome ou apelido" />
+      <label>Frase do menu</label>
+      <input type="text" id="aj-tag" placeholder="Foco · Constância · Execução" />
+      <div class="aj-google">
+        <div class="aj-google-head"><span class="g-logo">G</span><b>Google Agenda</b><span class="pill" id="aj-g-status">Desconectado</span></div>
+        <p>Com a conta ligada, toda tarefa com data vira evento na sua agenda (com o lembrete do celular), e seus compromissos aparecem no Hoje e no Calendário.</p>
+        <label>ID do cliente OAuth do Google</label>
+        <input type="text" id="aj-client" placeholder="xxxxxxxx.apps.googleusercontent.com" spellcheck="false" />
+        <label class="check"><input type="checkbox" id="aj-autosync" checked /> Enviar automaticamente as tarefas com data para a agenda</label>
+        <details class="guia"><summary>Como conseguir o ID (uma vez só, uns 5 minutos)</summary>
+          <ol>
+            <li>Entre em <b>console.cloud.google.com</b> com sua conta Google e crie um projeto (ex.: “Segundo Cérebro”).</li>
+            <li>Em <b>APIs e serviços → Biblioteca</b>, ative a <b>Google Calendar API</b>.</li>
+            <li>Em <b>Tela de consentimento OAuth</b>, escolha <b>Externo</b>, preencha nome e e-mail e, em <b>Usuários de teste</b>, adicione o seu e-mail.</li>
+            <li>Em <b>Credenciais → Criar credenciais → ID do cliente OAuth</b>, tipo <b>Aplicativo da Web</b>. Em <b>Origens JavaScript autorizadas</b>, adicione <code id="aj-origem"></code>.</li>
+            <li>Copie o <b>ID do cliente</b> e cole aqui. Pronto: clique em Conectar.</li>
+          </ol>
+        </details>
+        <div class="aj-google-btns">
+          <button class="btn btn-ghost" id="aj-desconectar" onclick="desconectarGoogle()">Desconectar</button>
+          <button class="btn btn-primary" onclick="salvarAjustes(true)">Salvar e conectar</button>
+        </div>
+      </div>
       <div class="modal-footer">
+        <span class="grow"></span>
         <button class="btn btn-ghost" onclick="closeModal('settings-modal')">Cancelar</button>
-        <button class="btn btn-primary" onclick="saveSettings()">Salvar</button>
+        <button class="btn btn-primary" onclick="salvarAjustes(false)">Salvar</button>
       </div>
     </div>
   </div>
+
 
   <script>
 /* ═══════════════════════════════════════════════
@@ -2370,7 +2412,10 @@ function closeAllModals() {
 }
 
 </script>
-<link rel="stylesheet" href="css/cerebro.css" />
-<script src="js/cerebro.js"></script>
+<link rel="stylesheet" href="css/tema.css?v=202611291507" />
+<script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<script src="js/cerebro.js?v=202611291507"></script>
+<script src="js/google.js?v=202611291507"></script>
 </body>
 </html>

@@ -1,41 +1,54 @@
 /* ═══════════════════════════════════════════════
    SEGUNDO CÉREBRO — camada própria sobre o Luminary (MIT)
-   Tópicos, esteira de 5 colunas, urgência, Hoje e Google Agenda.
-   Este arquivo é carregado depois do script original e
-   substitui as funções de mesmo nome.
+   Carregado depois do script original: substitui as funções de mesmo nome.
 ═══════════════════════════════════════════════ */
 'use strict';
 
 let topics = [];
-let currentTopic = null;     // null = todos os tópicos
+let currentTopic = null;          // null = todos os tópicos
 let editingTaskId = null;
+let editandoTopico = null;
 let collapsedTopics = JSON.parse(localStorage.getItem('sc_collapsed') || '{}');
+let ajustes = JSON.parse(localStorage.getItem('sc_ajustes') || '{}');
 
 const COLUNAS = [
-  { id: 'ideia',      label: '💡 Ideias',      color: '#a399ff' },
-  { id: 'fazer',      label: '📌 Falta fazer', color: '#f0b850' },
-  { id: 'processo',   label: '⚙️ Em processo', color: '#5aabf0' },
-  { id: 'pausada',    label: '⏸️ Pausadas',    color: '#8a8891' },
-  { id: 'finalizada', label: '✅ Finalizadas', color: '#5cc896' },
+  { id: 'ideia',      label: 'Ideias',      icon: 'lightbulb',         color: '#9c8cff' },
+  { id: 'fazer',      label: 'Falta fazer', icon: 'flag',              color: '#d4a646' },
+  { id: 'processo',   label: 'Em processo', icon: 'zap',               color: '#5b9bf0' },
+  { id: 'pausada',    label: 'Pausadas',    icon: 'circle-pause',      color: '#8c857a' },
+  { id: 'finalizada', label: 'Finalizadas', icon: 'circle-check-big',  color: '#3fa37a' },
 ];
 const URGENCIAS = [
-  { id: 'urg',  label: '🔴 Urgente', cor: '#f05a5a', peso: 0 },
-  { id: 'high', label: '🟠 Alta',    cor: '#f0904a', peso: 1 },
-  { id: 'med',  label: '🟡 Média',   cor: '#f0c84a', peso: 2 },
-  { id: 'low',  label: '🟢 Baixa',   cor: '#5cc896', peso: 3 },
+  { id: 'urg',  label: 'Urgente', cor: '#e5534b', peso: 0 },
+  { id: 'high', label: 'Alta',    cor: '#e8913a', peso: 1 },
+  { id: 'med',  label: 'Média',   cor: '#d4a646', peso: 2 },
+  { id: 'low',  label: 'Baixa',   cor: '#3fa37a', peso: 3 },
 ];
 const URG = Object.fromEntries(URGENCIAS.map(u => [u.id, u]));
 const COL = Object.fromEntries(COLUNAS.map(c => [c.id, c]));
 const STATUS_ANTIGO = { todo: 'fazer', progress: 'processo', done: 'finalizada', blocked: 'pausada' };
+const ICONES_TOPICO = ['handshake','heart','laptop','briefcase','wallet','piggy-bank','hand-coins','trending-up','target','rocket','flame','gem','crown','dumbbell','graduation-cap','book-open','house','plane','music','camera','gamepad-2','code-xml','megaphone','shopping-bag','sprout','lightbulb','sparkles','brain'];
+const CORES_TOPICO = ['#d4a646','#e26d8a','#5b9bf0','#3fa37a','#9c8cff','#e8913a','#3bb0a8','#e5534b','#cfc6b4'];
+const CAPAS = ['aurora-dourada','onix-ouro','noite-estrelada','mar-calmo','amanhecer-rose','arcos-boho','colinas-salvia','marfim-tipografica'];
+const capaURL = n => `capas/${n}.jpg`;
 
 // ── utilidades ──
+const ic = (n, cls = '') => `<i data-lucide="${n}" class="ic ${cls}"></i>`;
+function icones() { if (window.lucide) lucide.createIcons(); }
 function hojeISO(desloc = 0) {
   const d = new Date(); d.setDate(d.getDate() + desloc);
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 function today() { return new Date().toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }); }
 function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
-function dataBR(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}/${y}`; }
+function dataBR(iso) { if (!iso) return ''; const [y, m, d] = iso.split('-'); return `${d}/${m}`; }
+function dataCurta(iso) {
+  if (!iso) return '';
+  if (iso === hojeISO()) return 'Hoje';
+  if (iso === hojeISO(1)) return 'Amanhã';
+  if (iso === hojeISO(-1)) return 'Ontem';
+  return new Date(iso + 'T12:00').toLocaleDateString('pt-BR', { day: '2-digit', month: 'short' }).replace('.', '');
+}
 function topicoDe(id) { return topics.find(t => t.id === id); }
 function ordenar(lista) {
   return [...lista].sort((a, b) =>
@@ -44,6 +57,7 @@ function ordenar(lista) {
     (a.time || '99').localeCompare(b.time || '99'));
 }
 function tarefasVisiveis() { return currentTopic ? tasks.filter(t => t.topic === currentTopic) : tasks; }
+function abertas(t) { return t.status !== 'finalizada' && t.status !== 'ideia'; }
 function rerender() {
   renderSidebar();
   if (currentView === 'kanban') renderKanban();
@@ -52,12 +66,31 @@ function rerender() {
   else if (currentView === 'hoje') renderHoje();
   atualizarTitulo();
 }
+function tileTopico(tp, grande = false) {
+  return `<span class="tp-tile" style="--tc:${tp.color}">${ic(tp.icon || 'folder')}</span>`;
+}
+function chipsTarefa(t, opts = {}) {
+  const u = URG[t.priority] || URG.med, tp = topicoDe(t.topic);
+  const late = t.due && t.due < hojeISO() && t.status !== 'finalizada';
+  let h = `<span class="chip urg" style="--u:${u.cor}">${u.label}</span>`;
+  if (t.due) h += `<span class="chip ${late ? 'late' : t.due === hojeISO() ? 'today' : ''}">${ic(late ? 'alarm-clock' : 'calendar')}${dataCurta(t.due)}${t.time ? ' · ' + t.time : ''}</span>`;
+  if (opts.topico !== false && tp && !currentTopic) h += `<span class="chip tp-chip" style="--tc:${tp.color}">${ic(tp.icon)}${esc(tp.name)}</span>`;
+  if (opts.etapa) h += `<span class="chip">${ic(COL[t.status].icon)}${COL[t.status].label}</span>`;
+  return h;
+}
 
 // ── dados ──
 function loadData() {
   topics = JSON.parse(localStorage.getItem('sc_topics') || 'null') || defaultTopics();
   pages  = JSON.parse(localStorage.getItem('sc_pages')  || 'null') || defaultPages();
   tasks  = JSON.parse(localStorage.getItem('sc_tasks')  || 'null') || defaultTasks();
+  // migração da versão anterior (ícones emoji, sem cor)
+  const padrao = { 't_consorcio': ['handshake', '#d4a646'], 't_pessoal': ['heart', '#e26d8a'], 't_digital': ['laptop', '#5b9bf0'] };
+  topics.forEach((t, i) => {
+    if (!t.icon || !ICONES_TOPICO.includes(t.icon)) t.icon = (padrao[t.id] || [])[0] || ICONES_TOPICO[(i + 3) % ICONES_TOPICO.length];
+    if (!t.color) t.color = (padrao[t.id] || [])[1] || CORES_TOPICO[i % CORES_TOPICO.length];
+  });
+  pages.forEach(p => { if (typeof p.cover === 'string' && p.cover.startsWith('linear-gradient') && /^p_[cpd]$/.test(p.id)) p.cover = capaURL({ p_c: 'aurora-dourada', p_p: 'amanhecer-rose', p_d: 'noite-estrelada' }[p.id]); });
   tasks.forEach(t => { if (STATUS_ANTIGO[t.status]) t.status = STATUS_ANTIGO[t.status]; if (!COL[t.status]) t.status = 'fazer'; });
 }
 function saveData() {
@@ -65,32 +98,33 @@ function saveData() {
   localStorage.setItem('sc_pages', JSON.stringify(pages));
   localStorage.setItem('sc_tasks', JSON.stringify(tasks));
 }
+function salvarAjustesLocal() { localStorage.setItem('sc_ajustes', JSON.stringify(ajustes)); }
 function defaultTopics() {
   return [
-    { id: 't_consorcio', name: 'Consórcio', icon: '🤝' },
-    { id: 't_pessoal',   name: 'Pessoal',   icon: '💖' },
-    { id: 't_digital',   name: 'Digital',   icon: '💻' },
+    { id: 't_consorcio', name: 'Consórcio', icon: 'handshake', color: '#d4a646' },
+    { id: 't_pessoal',   name: 'Pessoal',   icon: 'heart',     color: '#e26d8a' },
+    { id: 't_digital',   name: 'Digital',   icon: 'laptop',    color: '#5b9bf0' },
   ];
 }
 function cerebroHTML(nome, sub) {
-  return `<h2>🧠 Cérebro – ${nome}</h2><blockquote>${sub}. Aqui fica tudo que ainda não virou tarefa.</blockquote>` +
-    `<h3>🎯 Visão deste tópico</h3><ul><li>Onde quero chegar:</li><li>Por que isso importa:</li></ul>` +
-    `<h3>💡 Ideias soltas</h3><ul><li></li></ul>` +
-    `<h3>📝 Observações e aprendizados</h3><ul><li></li></ul>` +
-    `<h3>🔗 Referências e links</h3><ul><li></li></ul>` +
-    `<h3>✅ Decisões tomadas</h3><ul><li></li></ul>`;
+  return `<h2>Cérebro — ${nome}</h2><blockquote>${sub}. Aqui fica tudo o que ainda não virou tarefa.</blockquote>` +
+    `<h3>Visão deste tópico</h3><ul><li>Onde quero chegar:</li><li>Por que isso importa:</li></ul>` +
+    `<h3>Ideias soltas</h3><ul><li></li></ul>` +
+    `<h3>Observações e aprendizados</h3><ul><li></li></ul>` +
+    `<h3>Referências e links</h3><ul><li></li></ul>` +
+    `<h3>Decisões tomadas</h3><ul><li></li></ul>`;
 }
 function defaultPages() {
   return [
-    { id: 'p_c', topic: 't_consorcio', title: 'Cérebro Consórcio', icon: '🧠', content: cerebroHTML('Consórcio', 'Vendas, clientes, estratégias e ideias para o consórcio'), cover: GRADIENTS[5], created: today(), favorite: false },
-    { id: 'p_p', topic: 't_pessoal',   title: 'Cérebro Pessoal',   icon: '🧠', content: cerebroHTML('Pessoal', 'Metas, saúde, finanças, estudos e vida'), cover: GRADIENTS[3], created: today(), favorite: false },
-    { id: 'p_d', topic: 't_digital',   title: 'Cérebro Digital',   icon: '🧠', content: cerebroHTML('Digital', 'Projetos online, ofertas, sites e ferramentas'), cover: GRADIENTS[1], created: today(), favorite: false },
+    { id: 'p_c', topic: 't_consorcio', title: 'Cérebro Consórcio', icon: '🧠', content: cerebroHTML('Consórcio', 'Vendas, clientes, estratégias e ideias para o consórcio'), cover: capaURL('aurora-dourada'), created: today(), favorite: false },
+    { id: 'p_p', topic: 't_pessoal',   title: 'Cérebro Pessoal',   icon: '🧠', content: cerebroHTML('Pessoal', 'Metas, saúde, finanças, estudos e vida'), cover: capaURL('amanhecer-rose'), created: today(), favorite: false },
+    { id: 'p_d', topic: 't_digital',   title: 'Cérebro Digital',   icon: '🧠', content: cerebroHTML('Digital', 'Projetos online, ofertas, sites e ferramentas'), cover: capaURL('noite-estrelada'), created: today(), favorite: false },
   ];
 }
 function defaultTasks() {
   let n = 1;
   const t = (topic, name, status, priority, due, notes = '') => ({ id: Date.now() + n++, topic, name, status, priority, due, time: '', notes });
-  // exemplos genéricos: dá para apagar ou editar todos
+  // exemplos genéricos (o repositório é público): edite ou apague à vontade
   return [
     t('t_consorcio', 'Exemplo: lista de clientes para prospectar', 'ideia', 'high', '', 'Clique no cartão para editar ou apagar'),
     t('t_consorcio', 'Exemplo: roteiro de abordagem', 'fazer', 'urg', hojeISO(), 'Urgente com data de hoje aparece em Hoje'),
@@ -105,92 +139,132 @@ function defaultTasks() {
 function renderSidebar(filter = '') {
   const f = (filter || '').toLowerCase();
   const list = document.getElementById('pages-list');
+  if (!list) return;
   list.innerHTML = '';
-  const nHoje = tasks.filter(t => t.status !== 'finalizada' && t.status !== 'ideia' && t.due && t.due <= hojeISO()).length;
+  const nHoje = tasks.filter(t => abertas(t) && t.due && t.due <= hojeISO()).length;
   const badge = document.getElementById('nav-hoje-badge');
   if (badge) { badge.textContent = nHoje || ''; badge.style.display = nHoje ? '' : 'none'; }
+  const tag = document.getElementById('sb-tag');
+  if (tag) tag.textContent = ajustes.tag || (ajustes.nome ? `de ${ajustes.nome}` : 'Foco · Constância');
 
-  const grupos = [...topics.map(t => ({ ...t })), { id: null, name: 'Sem tópico', icon: '📄' }];
+  const grupos = [...topics, { id: null, name: 'Sem tópico', icon: 'folder', color: '#7b7468' }];
   grupos.forEach(tp => {
     const paginas = pages.filter(p => (p.topic || null) === tp.id && p.title.toLowerCase().includes(f));
     if (tp.id === null && !paginas.length) return;
-    const nTar = tasks.filter(t => t.topic === tp.id && t.status !== 'finalizada').length;
-    const fechado = !!collapsedTopics[tp.id];
-    const head = document.createElement('div');
-    head.className = 'topic-item' + (currentView === 'kanban' && currentTopic === tp.id && tp.id ? ' active' : '');
-    head.innerHTML = `
-      <span class="topic-caret" title="Mostrar/ocultar páginas">${fechado ? '▸' : '▾'}</span>
-      <span class="page-emoji">${esc(tp.icon)}</span>
-      <span class="page-name">${esc(tp.name)}</span>
-      ${tp.id && nTar ? `<span class="topic-count">${nTar}</span>` : ''}
-      ${tp.id ? `<span class="page-actions">
-        <button title="Nova página neste tópico" onclick="event.stopPropagation();createNewPage('${tp.id}')"><i class="fa fa-file-medical"></i></button>
-        <button title="Renomear tópico" onclick="event.stopPropagation();renameTopic('${tp.id}')"><i class="fa fa-pen"></i></button>
-        <button title="Apagar tópico" onclick="event.stopPropagation();deleteTopic('${tp.id}')"><i class="fa fa-trash"></i></button>
-      </span>` : ''}`;
-    head.querySelector('.topic-caret').onclick = e => { e.stopPropagation(); collapsedTopics[tp.id] = !fechado; localStorage.setItem('sc_collapsed', JSON.stringify(collapsedTopics)); renderSidebar(filter); };
-    head.onclick = () => { if (tp.id) { currentTopic = tp.id; openView('kanban'); } };
-    list.appendChild(head);
-    if (fechado) return;
+    if (f && !paginas.length && !tp.name.toLowerCase().includes(f)) return;
+    const nTar = tasks.filter(t => t.topic === tp.id && abertas(t)).length;
+    const fechado = !!collapsedTopics[tp.id] && !f;
+    const ativo = currentView === 'kanban' && currentTopic === tp.id && tp.id;
+    const el = document.createElement('div');
+    el.className = 'tp' + (fechado ? ' fechado' : '');
+    el.innerHTML = `
+      <div class="tp-row ${ativo ? 'active' : ''}">
+        <span class="tp-caret">${ic('chevron-down')}</span>
+        ${tileTopico(tp)}
+        <span class="tp-name">${esc(tp.name)}</span>
+        ${nTar ? `<span class="tp-count">${nTar}</span>` : ''}
+        ${tp.id ? `<span class="tp-acts">
+          <button data-a="nova" title="Nova página">${ic('file-plus')}</button>
+          <button data-a="editar" title="Editar tópico">${ic('pencil')}</button>
+        </span>` : ''}
+      </div>
+      <div class="tp-kids"></div>`;
+    const row = el.querySelector('.tp-row');
+    el.querySelector('.tp-caret').onclick = e => { e.stopPropagation(); collapsedTopics[tp.id] = !fechado; localStorage.setItem('sc_collapsed', JSON.stringify(collapsedTopics)); renderSidebar(filter); };
+    row.onclick = e => {
+      const a = e.target.closest('[data-a]')?.dataset.a;
+      if (a === 'nova') return createNewPage(tp.id);
+      if (a === 'editar') return abrirTopico(tp.id);
+      if (tp.id) { currentTopic = tp.id; openView('kanban'); }
+      else { collapsedTopics[tp.id] = !fechado; renderSidebar(filter); }
+    };
+    const kids = el.querySelector('.tp-kids');
     if (tp.id) {
       const est = document.createElement('div');
-      est.className = 'page-item sub' + (currentView === 'kanban' && currentTopic === tp.id ? ' active' : '');
-      est.innerHTML = `<span class="page-emoji">🚀</span><span class="page-name">Esteira</span>`;
+      est.className = 'page-item' + (ativo ? ' active' : '');
+      est.innerHTML = `${ic('square-kanban')}<span class="page-name">Esteira</span>`;
       est.onclick = () => { currentTopic = tp.id; openView('kanban'); };
-      list.appendChild(est);
+      kids.appendChild(est);
     }
     paginas.forEach(p => {
       const div = document.createElement('div');
-      div.className = 'page-item sub' + (p.id === currentPageId && currentView === 'editor' ? ' active' : '');
-      div.innerHTML = `
-        <span class="page-emoji">${esc(p.icon || '📝')}</span>
+      div.className = 'page-item' + (p.id === currentPageId && currentView === 'editor' ? ' active' : '');
+      div.innerHTML = `${ic(/c[ée]rebro/i.test(p.title) ? 'brain' : 'file-text')}
         <span class="page-name">${esc(p.title || 'Sem título')}</span>
-        ${p.favorite ? '<i class="fa fa-star fav-star"></i>' : ''}
+        ${p.favorite ? ic('star') : ''}
         <span class="page-actions">
-          <button onclick="event.stopPropagation();duplicatePage('${p.id}')" title="Duplicar"><i class="fa fa-copy"></i></button>
-          <button onclick="event.stopPropagation();deletePage('${p.id}')" title="Apagar"><i class="fa fa-trash"></i></button>
+          <button data-a="dup" title="Duplicar">${ic('copy')}</button>
+          <button data-a="del" title="Apagar">${ic('trash-2')}</button>
         </span>`;
-      div.onclick = () => openPage(p.id);
-      list.appendChild(div);
+      div.onclick = e => {
+        const a = e.target.closest('[data-a]')?.dataset.a;
+        if (a === 'dup') return duplicatePage(p.id);
+        if (a === 'del') return deletePage(p.id);
+        openPage(p.id);
+      };
+      kids.appendChild(div);
     });
+    if (tp.id) {
+      const add = document.createElement('div');
+      add.className = 'page-item add';
+      add.innerHTML = `${ic('plus')}<span class="page-name">Nova página</span>`;
+      add.onclick = () => createNewPage(tp.id);
+      kids.appendChild(add);
+    }
+    list.appendChild(el);
   });
+  icones();
 }
+function filterPages(v) { renderSidebar(v); }
+function toggleSidebar() { document.getElementById('sidebar').classList.toggle('collapsed'); }
 
-// ── tópicos ──
-function addTopic() {
-  const name = (prompt('Nome do novo tópico:') || '').trim();
-  if (!name) return;
-  const icon = (prompt('Emoji do tópico (opcional):', '📁') || '📁').trim();
-  const t = { id: 't_' + Date.now(), name, icon };
-  topics.push(t);
-  pages.push({ id: 'p_' + Date.now(), topic: t.id, title: 'Cérebro ' + name, icon: '🧠', content: cerebroHTML(name, 'Ideias, observações e referências'), cover: null, created: today(), favorite: false });
-  saveData();
-  currentTopic = t.id;
-  openView('kanban');
-  showToast('Tópico criado ✨');
+// ── tópicos (janela própria, com ícone e cor) ──
+function abrirTopico(id) {
+  editandoTopico = id || null;
+  const tp = topicoDe(id) || { name: '', icon: ICONES_TOPICO[(topics.length + 3) % ICONES_TOPICO.length], color: CORES_TOPICO[topics.length % CORES_TOPICO.length] };
+  document.getElementById('topic-modal-title').textContent = id ? 'Editar tópico' : 'Novo tópico';
+  document.getElementById('topic-name').value = tp.name;
+  document.getElementById('topic-delete-btn').style.display = id ? '' : 'none';
+  const gi = document.getElementById('topic-icons');
+  gi.innerHTML = ICONES_TOPICO.map(n => `<button type="button" data-i="${n}" class="${n === tp.icon ? 'on' : ''}" title="${n}">${ic(n)}</button>`).join('');
+  gi.onclick = e => { const b = e.target.closest('button'); if (!b) return; gi.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  const gc = document.getElementById('topic-colors');
+  gc.innerHTML = CORES_TOPICO.map(c => `<button type="button" data-c="${c}" style="--c:${c}" class="${c === tp.color ? 'on' : ''}"></button>`).join('');
+  gc.onclick = e => { const b = e.target.closest('button'); if (!b) return; gc.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); };
+  showModal('topic-modal');
+  icones();
+  setTimeout(() => document.getElementById('topic-name').focus(), 80);
 }
-function renameTopic(id) {
-  const t = topicoDe(id); if (!t) return;
-  const name = (prompt('Novo nome do tópico:', t.name) || '').trim();
-  if (!name) return;
-  const icon = (prompt('Emoji do tópico:', t.icon) || t.icon).trim();
-  t.name = name; t.icon = icon;
-  saveData(); rerender(); showToast('Tópico renomeado ✓');
+function salvarTopico() {
+  const name = document.getElementById('topic-name').value.trim();
+  if (!name) { showToast('Dê um nome ao tópico'); return; }
+  const icon = document.querySelector('#topic-icons .on')?.dataset.i || 'folder';
+  const color = document.querySelector('#topic-colors .on')?.dataset.c || CORES_TOPICO[0];
+  if (editandoTopico) Object.assign(topicoDe(editandoTopico), { name, icon, color });
+  else {
+    const t = { id: 't_' + Date.now(), name, icon, color };
+    topics.push(t);
+    pages.push({ id: 'p_' + Date.now(), topic: t.id, title: 'Cérebro ' + name, icon: '🧠', content: cerebroHTML(name, 'Ideias, observações e referências'), cover: capaURL(CAPAS[topics.length % CAPAS.length]), created: today(), favorite: false });
+    currentTopic = t.id;
+  }
+  saveData(); closeModal('topic-modal');
+  if (!editandoTopico) openView('kanban'); else rerender();
+  showToast(editandoTopico ? 'Tópico atualizado' : 'Tópico criado');
 }
 function deleteTopic(id) {
   const t = topicoDe(id); if (!t) return;
   const nT = tasks.filter(x => x.topic === id).length, nP = pages.filter(x => x.topic === id).length;
-  if (!confirm(`Apagar o tópico "${t.name}"?\n\nAs ${nT} tarefas e ${nP} páginas dele NÃO são apagadas: vão para "Sem tópico".`)) return;
+  if (!confirm(`Apagar o tópico "${t.name}"?\n\nAs ${nT} tarefas e ${nP} páginas dele não são apagadas: vão para "Sem tópico".`)) return;
   topics = topics.filter(x => x.id !== id);
   tasks.forEach(x => { if (x.topic === id) x.topic = null; });
   pages.forEach(x => { if (x.topic === id) x.topic = null; });
   if (currentTopic === id) currentTopic = null;
-  saveData(); rerender(); showToast('Tópico apagado');
+  saveData(); closeModal('topic-modal'); rerender(); showToast('Tópico apagado');
 }
 
 // ── páginas ──
 function preencherSelectTopicos(sel, valor) {
-  sel.innerHTML = topics.map(t => `<option value="${t.id}">${esc(t.icon)} ${esc(t.name)}</option>`).join('') + '<option value="">📄 Sem tópico</option>';
+  sel.innerHTML = topics.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('') + '<option value="">Sem tópico</option>';
   sel.value = valor ?? (topics[0]?.id || '');
 }
 function createNewPage(topicId) {
@@ -205,12 +279,12 @@ function confirmNewPage() {
   const icon = document.getElementById('np-icon').value.trim() || '📝';
   const tpl = document.getElementById('np-template').value;
   const topic = document.getElementById('np-topic').value || null;
-  const p = { id: 'p_' + Date.now(), topic, title, icon, content: getTemplate(tpl, title), cover: null, created: today(), favorite: false };
+  const p = { id: 'p_' + Date.now(), topic, title, icon, content: getTemplate(tpl, title), cover: tpl === 'cerebro' ? capaURL(CAPAS[pages.length % CAPAS.length]) : null, created: today(), favorite: false };
   if (topic) collapsedTopics[topic] = false;
   pages.push(p); saveData();
   closeModal('new-page-modal');
   openPage(p.id);
-  showToast('Página criada ✨');
+  showToast('Página criada');
 }
 function getTemplate(tpl, title) {
   const d = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' });
@@ -231,7 +305,7 @@ function deletePage(id) {
   if (!confirm(`Apagar a página "${p?.title || ''}"? Não tem como desfazer.`)) return;
   pages = pages.filter(x => x.id !== id);
   saveData();
-  if (currentPageId === id) openPage(pages[0].id); else renderSidebar();
+  if (currentPageId === id) openView('hoje'); else renderSidebar();
   showToast('Página apagada');
 }
 function duplicatePage(id) {
@@ -239,39 +313,51 @@ function duplicatePage(id) {
   pages.push({ ...p, id: 'p_' + Date.now(), title: p.title + ' (cópia)', created: today() });
   saveData(); renderSidebar(); showToast('Página duplicada');
 }
+// capas: imagens locais (capas/*.jpg), dados e links viram <img>
+function applyCoverToUI(cover) {
+  const el = document.getElementById('page-cover');
+  el.querySelector('img.cover-img')?.remove();
+  if (!cover) { el.classList.remove('has-cover'); el.style.background = ''; return; }
+  el.classList.add('has-cover');
+  if (/^(data:|https?:|capas\/)/.test(cover)) {
+    el.style.background = 'transparent';
+    const img = document.createElement('img');
+    img.className = 'cover-img'; img.src = cover;
+    el.insertBefore(img, el.firstChild);
+  } else el.style.background = cover;
+}
+const _initCoverTab = initCoverTabContent;
+initCoverTabContent = function (tab) {
+  if (tab !== 'motiv') return _initCoverTab(tab);
+  const el = document.getElementById('cover-tab-content');
+  el.innerHTML = '<div class="capas-grid">' + CAPAS.map(c => `<button style="background-image:url(${capaURL(c)})" onclick="setPageCover('${capaURL(c)}')" title="${c}"></button>`).join('') + '</div>';
+};
 
 // ── visões ──
+const ABAS = [
+  { label: 'Hoje', view: 'hoje', icon: 'sun' },
+  { label: 'Esteira', view: 'kanban', icon: 'square-kanban' },
+  { label: 'Calendário', view: 'calendar', icon: 'calendar-days' },
+  { label: 'Tabela', view: 'table', icon: 'table-2' },
+];
 function openView(type) {
   saveCurrentPage();
   currentView = type;
   document.getElementById('content').style.display = 'none';
   document.getElementById('view-panel').style.display = 'flex';
   const tp = topicoDe(currentTopic);
-  const titulos = { hoje: '🌅 Hoje', kanban: tp ? `${tp.icon} ${tp.name} — Esteira` : '🚀 Esteira (todos os tópicos)', table: '🗂️ Tabela', calendar: '📅 Calendário' };
-  document.getElementById('view-title').textContent = titulos[type] || type;
-  document.getElementById('bc-current').textContent = titulos[type] || type;
-  const TABS = [
-    { label: '🌅 Hoje', view: 'hoje' },
-    { label: '🚀 Esteira', view: 'kanban' },
-    { label: '📅 Calendário', view: 'calendar' },
-    { label: '🗂️ Tabela', view: 'table' },
-  ];
+  const nomes = { hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário' };
+  const vt = document.getElementById('view-title');
+  vt.innerHTML = (tp && type !== 'hoje' ? tileTopico(tp) : '') + esc(nomes[type] || type);
+  vt.style.display = type === 'hoje' ? 'none' : '';   // no Hoje, a saudação faz o papel de título
+  document.getElementById('bc-current').textContent = (tp && type !== 'hoje' ? tp.name + ' › ' : '') + (type === 'kanban' && tp ? 'Esteira' : nomes[type]);
   const tabsEl = document.getElementById('view-tabs');
-  tabsEl.innerHTML = '';
-  TABS.forEach(t => {
-    const btn = document.createElement('button');
-    btn.className = 'view-tab' + (t.view === type ? ' active' : '');
-    btn.textContent = t.label;
-    btn.onclick = () => openView(t.view);
-    tabsEl.appendChild(btn);
-  });
-  // filtro de tópico
-  const filtro = document.createElement('select');
-  filtro.className = 'topic-filter';
-  filtro.innerHTML = '<option value="">Todos os tópicos</option>' + topics.map(t => `<option value="${t.id}">${esc(t.icon)} ${esc(t.name)}</option>`).join('');
+  tabsEl.innerHTML = ABAS.map(t => `<button class="view-tab ${t.view === type ? 'active' : ''}" data-v="${t.view}">${ic(t.icon)}${t.label}</button>`).join('') +
+    `<select class="topic-filter"><option value="">Todos os tópicos</option>${topics.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join('')}</select>`;
+  tabsEl.querySelectorAll('.view-tab').forEach(b => b.onclick = () => openView(b.dataset.v));
+  const filtro = tabsEl.querySelector('select');
   filtro.value = currentTopic || '';
   filtro.onchange = () => { currentTopic = filtro.value || null; openView(currentView); };
-  tabsEl.appendChild(filtro);
 
   if (type === 'kanban') renderKanban();
   else if (type === 'table') renderTable();
@@ -279,6 +365,9 @@ function openView(type) {
   else if (type === 'hoje') renderHoje();
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === type && !(type === 'kanban' && currentTopic)));
   renderSidebar();
+  icones();
+  fecharMenuNoCelular();
+  document.getElementById('view-panel').scrollTop = 0;
 }
 function showEditorView() {
   currentView = 'editor';
@@ -299,16 +388,133 @@ function openPage(id) {
   autoResizeTitle(titleEl);
   document.getElementById('editor').innerHTML = p.content || '';
   const tp = topicoDe(p.topic);
-  document.getElementById('bc-current').textContent = (tp ? tp.icon + ' ' + tp.name + ' › ' : '') + (p.title || 'Sem título');
+  document.getElementById('bc-current').textContent = (tp ? tp.name + ' › ' : '') + (p.title || 'Sem título');
   document.getElementById('meta-created').textContent = p.created || today();
   document.getElementById('meta-modified').textContent = 'agora';
   document.getElementById('fav-btn').classList.toggle('favorited', !!p.favorite);
   if (historyStack[historyIndex] !== id) { historyStack.splice(historyIndex + 1); historyStack.push(id); historyIndex = historyStack.length - 1; }
   updateWordCount();
   renderSidebar();
+  fecharMenuNoCelular();
 }
 
-// ── esteira (kanban) ──
+// ── HOJE ──
+function saudacao() {
+  const h = new Date().getHours();
+  const s = h < 5 ? 'Boa madrugada' : h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+  return ajustes.nome ? `${s}, ${esc(ajustes.nome)}` : s;
+}
+function capaDoDia() {
+  if (ajustes.capaHoje && CAPAS.includes(ajustes.capaHoje)) return ajustes.capaHoje;
+  const dia = Math.floor((Date.now() - new Date(new Date().getFullYear(), 0, 0)) / 864e5);
+  return CAPAS[dia % CAPAS.length];
+}
+function trocarCapaHoje() {
+  const i = CAPAS.indexOf(capaDoDia());
+  ajustes.capaHoje = CAPAS[(i + 1) % CAPAS.length];
+  salvarAjustesLocal(); renderHoje();
+}
+function renderHoje() {
+  const h = hojeISO(), sem = hojeISO(7);
+  const vis = tarefasVisiveis();
+  const ab = vis.filter(abertas);
+  const atrasadas = ordenar(ab.filter(t => t.due && t.due < h));
+  const doDia = ordenar(ab.filter(t => t.due === h));
+  const urgSem = ordenar(ab.filter(t => !t.due && t.priority === 'urg'));
+  const proximas = ordenar(ab.filter(t => t.due > h && t.due <= sem));
+  const feitasHoje = vis.filter(t => t.status === 'finalizada' && t.doneAt === h).length;
+  const totalDia = atrasadas.length + doDia.length + feitasHoje;
+  const pct = totalDia ? feitasHoje / totalDia : 0;
+  const emProc = vis.filter(t => t.status === 'processo').length;
+  const dataLonga = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  const C = 2 * Math.PI * 22;
+
+  const linha = t => {
+    const u = URG[t.priority] || URG.med;
+    return `<div class="linha" data-id="${t.id}" style="--u:${u.cor}">
+      <button class="check-btn" data-a="feito" title="Finalizar">${ic('check')}</button>
+      <div class="linha-txt"><div class="linha-nome">${esc(t.name)}</div><div class="linha-meta">${chipsTarefa(t, { etapa: true })}</div></div>
+      ${t.due ? botaoGoogle(t) : ''}
+    </div>`;
+  };
+  const bloco = (titulo, icone, cor, itens, vazio) => `<div class="bloco" style="--bc:${cor}">
+      <div class="bloco-h">${ic(icone)}${titulo}<span class="n">${itens.length}</span></div>
+      ${itens.length ? itens.map(linha).join('') : `<div class="vazio">${ic('circle-check-big')}${vazio}</div>`}
+    </div>`;
+
+  const vc = document.getElementById('view-content');
+  vc.innerHTML = `<div class="hoje">
+    <div class="hoje-topo">
+      <div><div class="hero-saud">${saudacao()}</div><div class="hero-data">${dataLonga}</div></div>
+      <div class="hoje-resumo">${resumoDoDia(doDia.length, atrasadas.length)}</div>
+    </div>
+    <div class="hero" style="background-image:url(${capaURL(capaDoDia())})">
+      <button class="hero-trocar" onclick="trocarCapaHoje()">${ic('refresh-cw')}Trocar capa</button>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <svg class="ring" viewBox="0 0 54 54"><defs><linearGradient id="ouro" x1="0" x2="1"><stop offset="0" stop-color="#ecd08a"/><stop offset="1" stop-color="#b8862c"/></linearGradient></defs>
+          <circle class="bg" cx="27" cy="27" r="22"/><circle class="fg" cx="27" cy="27" r="22" stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - pct)}"/></svg>
+        <div><div class="stat-n">${feitasHoje}/${totalDia}</div><div class="stat-l">concluídas hoje</div></div>
+      </div>
+      <div class="stat" style="--sc:#d4a646"><span class="stat-ic">${ic('target')}</span><div><div class="stat-n">${doDia.length}</div><div class="stat-l">para hoje</div></div></div>
+      <div class="stat" style="--sc:#e5534b"><span class="stat-ic">${ic('alarm-clock')}</span><div><div class="stat-n">${atrasadas.length}</div><div class="stat-l">atrasadas</div></div></div>
+      <div class="stat" style="--sc:#5b9bf0"><span class="stat-ic">${ic('zap')}</span><div><div class="stat-n">${emProc}</div><div class="stat-l">em processo</div></div></div>
+    </div>
+    <div class="hoje-cols">
+      <div style="display:flex;flex-direction:column;gap:14px">
+        ${atrasadas.length ? bloco('Atrasadas', 'alarm-clock', '#e5534b', atrasadas, '') : ''}
+        ${bloco('Para hoje', 'sun', '#d4a646', doDia, 'Nada marcado para hoje.')}
+        ${urgSem.length ? bloco('Urgentes sem data', 'flame', '#e5534b', urgSem, '') : ''}
+        ${bloco('Próximos 7 dias', 'calendar-range', '#5b9bf0', proximas, 'Semana livre por enquanto.')}
+      </div>
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="bloco" style="--bc:#4285f4" id="bloco-agenda">${blocoAgendaGoogle()}</div>
+        <div class="bloco" style="--bc:#9c8cff">
+          <div class="bloco-h">${ic('lightbulb')}Ideias recentes<span class="n">${vis.filter(t => t.status === 'ideia').length}</span></div>
+          ${vis.filter(t => t.status === 'ideia').slice(-4).reverse().map(linha).join('') || `<div class="vazio">${ic('sparkles')}Sem ideias soltas.</div>`}
+        </div>
+      </div>
+    </div>
+  </div>`;
+  vc.querySelectorAll('.linha').forEach(row => {
+    const t = tasks.find(x => x.id === Number(row.dataset.id));
+    row.onclick = e => {
+      if (e.target.closest('a')) return;
+      if (e.target.closest('[data-a=feito]')) { e.stopPropagation(); finalizar(t); return; }
+      openTaskModal(t);
+    };
+  });
+  icones();
+}
+function resumoDoDia(n, atr) {
+  if (!n && !atr) return 'Dia limpo. Bom momento para adiantar algo da esteira.';
+  const p = [];
+  if (n) p.push(`<b>${n}</b> tarefa${n > 1 ? 's' : ''} para hoje`);
+  if (atr) p.push(`<b>${atr}</b> atrasada${atr > 1 ? 's' : ''}`);
+  return p.join(' e ') + '. Uma de cada vez.';
+}
+function finalizar(t) {
+  t.status = 'finalizada'; t.doneAt = hojeISO();
+  saveData(); rerender(); showToast('Finalizada. Boa!');
+  window.gAoSalvarTarefa?.(t);
+}
+function blocoAgendaGoogle() {
+  const g = window.gEstado?.() || {};
+  if (!g.conectado) return `<div class="bloco-h">${ic('calendar-check')}Agenda do Google</div>
+    <div class="vazio" style="flex-direction:column;align-items:flex-start;gap:10px">Ligue sua conta para ver seus compromissos aqui e mandar tarefas direto para a agenda.
+    <button class="btn btn-ghost" onclick="clicarGoogle()">${ic('link')}Conectar Google Agenda</button></div>`;
+  const evs = g.eventosHoje || [];
+  return `<div class="bloco-h">${ic('calendar-check')}Agenda de hoje<span class="n">${evs.length}</span></div>` +
+    (evs.length ? evs.map(e => `<div class="evento"><div class="evento-h">${e.hora || 'dia'}</div><div><div class="evento-t">${esc(e.titulo)}</div>${e.local ? `<div class="evento-s">${esc(e.local)}</div>` : ''}</div></div>`).join('')
+      : `<div class="vazio">${ic('coffee')}Nenhum compromisso hoje.</div>`);
+}
+function botaoGoogle(t) {
+  if (t.gcalId) return `<a class="g-btn ok" title="Já está no Google Agenda" href="${t.gcalLink || 'https://calendar.google.com'}" target="_blank" rel="noopener">${ic('calendar-check')}</a>`;
+  return `<a class="g-btn" title="Pôr no Google Agenda" href="${googleAgendaUrl(t)}" target="_blank" rel="noopener" onclick="return window.gEnviarTarefa ? gEnviarTarefa(${t.id}, event) : true">${ic('calendar-plus')}</a>`;
+}
+
+// ── esteira ──
 function renderKanban() {
   const board = document.createElement('div');
   board.className = 'kanban-board';
@@ -318,65 +524,56 @@ function renderKanban() {
     const colEl = document.createElement('div');
     colEl.className = 'kanban-col';
     colEl.dataset.col = col.id;
+    colEl.style.setProperty('--cc', col.color);
     colEl.innerHTML = `
       <div class="kanban-col-hd">
-        <div class="col-label"><div class="col-dot" style="background:${col.color}"></div>${col.label}</div>
-        <div class="col-count">${colTasks.length}</div>
+        <span class="col-ic">${ic(col.icon)}</span>
+        <span class="col-label">${col.label}</span>
+        <span class="col-count">${colTasks.length}</span>
+        <button class="col-add" title="Adicionar em ${col.label}">${ic('plus')}</button>
       </div>
-      <div class="kanban-cards"></div>`;
+      <div class="kanban-cards">${colTasks.length ? '' : '<div class="col-vazia">Arraste um cartão para cá</div>'}</div>`;
     const cardsEl = colEl.querySelector('.kanban-cards');
     colTasks.forEach(task => cardsEl.appendChild(makeKanbanCard(task)));
+    colEl.querySelector('.col-add').onclick = () => openTaskModal(null, { status: col.id });
     const addBtn = document.createElement('button');
     addBtn.className = 'add-card';
-    addBtn.innerHTML = '<i class="fa fa-plus"></i> Adicionar';
+    addBtn.innerHTML = `${ic('plus')} Adicionar tarefa`;
     addBtn.onclick = () => openTaskModal(null, { status: col.id });
     colEl.appendChild(addBtn);
-    setupColDrop(colEl);
     board.appendChild(colEl);
   });
   const vc = document.getElementById('view-content');
-  vc.innerHTML = '<p class="hint">Arraste os cartões entre as colunas. Dentro de cada coluna, os mais urgentes ficam no topo. Clique num cartão para editar.</p>';
+  vc.innerHTML = `<p class="hint">${ic('grip-vertical')}Arraste os cartões entre as etapas. Em cada coluna, os mais urgentes ficam no topo.</p>`;
   vc.appendChild(board);
+  icones();
 }
 function makeKanbanCard(task) {
   const div = document.createElement('div');
   div.className = 'kanban-card';
-  div.draggable = true;
   div.dataset.id = task.id;
   const u = URG[task.priority] || URG.med;
-  const tp = topicoDe(task.topic);
-  const atrasada = task.due && task.due < hojeISO() && task.status !== 'finalizada';
-  const ehHoje = task.due === hojeISO();
+  div.style.setProperty('--u', u.cor);
   div.innerHTML = `
-    <div class="card-header">
-      <div class="card-title">${esc(task.name)}</div>
-      <button class="card-delete-btn" title="Apagar" onclick="deleteTask(${task.id}, event)"><i class="fa fa-times"></i></button>
-    </div>
-    <div class="card-tags">
-      <span class="urg-chip" style="--u:${u.cor}">${u.label}</span>
-      ${!currentTopic && tp ? `<span class="topic-chip">${esc(tp.icon)} ${esc(tp.name)}</span>` : ''}
-    </div>
+    <button class="card-del" title="Apagar">${ic('x')}</button>
+    <div class="card-title">${esc(task.name)}</div>
     ${task.notes ? `<div class="card-notes">${esc(task.notes)}</div>` : ''}
-    <div class="card-foot">
-      <div class="card-due ${atrasada ? 'late' : ''} ${ehHoje ? 'today' : ''}"><i class="fa fa-calendar"></i> ${task.due ? (ehHoje ? 'Hoje' : dataBR(task.due)) + (task.time ? ' ' + task.time : '') : 'sem data'}${atrasada ? ' · atrasada' : ''}</div>
-      ${task.due ? `<a class="gcal-btn" title="Adicionar ao Google Agenda" href="${googleAgendaUrl(task)}" target="_blank" rel="noopener" onclick="event.stopPropagation()">📅 Google</a>` : ''}
-    </div>`;
-  div.style.setProperty('--card-color', u.cor);
-  div.draggable = false;
+    <div class="card-meta">${chipsTarefa(task)}${task.due ? botaoGoogle(task) : ''}</div>`;
+  div.querySelector('.card-del').onclick = e => deleteTask(task.id, e);
   arrastavel(div, task, '.kanban-col', alvo => {
     if (task.status === alvo.dataset.col) return;
     task.status = alvo.dataset.col;
+    if (task.status === 'finalizada') task.doneAt = hojeISO();
     saveData(); rerender();
-    showToast('Movido para ' + COL[task.status].label);
+    showToast('Movida para ' + COL[task.status].label);
+    window.gAoSalvarTarefa?.(task);
   });
   return div;
 }
-function setupColDrop() { /* o arraste agora é feito por arrastavel() */ }
+function setupColDrop() {}
 
-// Arraste próprio com mouse e dedo (o arraste nativo do navegador não funciona no celular).
-// Clique sem mover abre a tarefa; segurar e mover arrasta.
+// Arraste próprio com mouse e dedo (o arraste nativo não funciona no celular).
 function arrastavel(el, task, seletorAlvo, aoSoltar) {
-  // no celular, depois do toque longo, impede a tela de rolar enquanto arrasta
   el.addEventListener('touchmove', e => { if (el.classList.contains('pronto') || el.classList.contains('dragging')) e.preventDefault(); }, { passive: false });
   el.addEventListener('contextmenu', e => { if (el.classList.contains('pronto')) e.preventDefault(); });
   el.addEventListener('click', e => {
@@ -393,10 +590,10 @@ function arrastavel(el, task, seletorAlvo, aoSoltar) {
       const dist = Math.hypot(ev.clientX - x0, ev.clientY - y0);
       if (!fantasma) {
         if (dist < 6) return;
-        if (!liberado) { limpar(); return; }   // no celular, mover antes do toque longo = rolar a tela
+        if (!liberado) { limpar(); return; }
         const r = el.getBoundingClientRect();
         fantasma = el.cloneNode(true);
-        fantasma.className = el.className + ' fantasma';
+        fantasma.classList.add('fantasma');
         Object.assign(fantasma.style, { width: r.width + 'px', left: r.left + 'px', top: r.top + 'px' });
         fantasma.dataset.dx = x0 - r.left; fantasma.dataset.dy = y0 - r.top;
         document.body.appendChild(fantasma);
@@ -413,10 +610,7 @@ function arrastavel(el, task, seletorAlvo, aoSoltar) {
     const soltar = () => {
       const arrastou = !!fantasma, destino = alvo;
       limpar();
-      if (arrastou) {
-        el._arrastou = true; setTimeout(() => { el._arrastou = false; }, 0);
-        if (destino) aoSoltar(destino);
-      }
+      if (arrastou) { el._arrastou = true; setTimeout(() => { el._arrastou = false; }, 0); if (destino) aoSoltar(destino); }
     };
     const limpar = () => {
       clearTimeout(toqueLongo);
@@ -434,29 +628,44 @@ function arrastavel(el, task, seletorAlvo, aoSoltar) {
 function deleteTask(id, event) {
   if (event) { event.stopPropagation(); event.preventDefault(); }
   const t = tasks.find(x => x.id === id);
-  if (!confirm(`Apagar a tarefa "${t?.name || ''}"?`)) return;
+  if (!t || !confirm(`Apagar a tarefa "${t.name}"?${t.gcalId ? '\n\nO evento dela no Google Agenda também será apagado.' : ''}`)) return;
   tasks = tasks.filter(x => x.id !== id);
   saveData(); closeModal('task-modal'); rerender();
   showToast('Tarefa apagada');
+  window.gAoApagarTarefa?.(t);
 }
 
-// ── modal de tarefa (criar e editar) ──
+// ── janela de tarefa ──
+function montarSeg(id, itens, valor, campo) {
+  const el = document.getElementById(id);
+  el.innerHTML = itens.map(i => `<button type="button" data-v="${i.id}" style="--sc:${i.color || i.cor}" class="${i.id === valor ? 'on' : ''}">${i.icon ? ic(i.icon) : '<span class="dot"></span>'}${i.label}</button>`).join('');
+  document.getElementById(campo).value = valor;
+  el.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+    document.getElementById(campo).value = b.dataset.v;
+  };
+}
 function openTaskModal(task, padrao = {}) {
   editingTaskId = task ? task.id : null;
   const t = task || { name: '', status: 'fazer', priority: 'med', due: '', time: '', notes: '', topic: currentTopic || topics[0]?.id || '', ...padrao };
-  document.getElementById('task-modal-title').textContent = task ? '✏️ Editar tarefa' : '✅ Nova tarefa';
+  document.getElementById('task-modal-title').textContent = task ? 'Editar tarefa' : 'Nova tarefa';
   document.getElementById('task-name').value = t.name;
   preencherSelectTopicos(document.getElementById('task-topic'), t.topic ?? '');
-  document.getElementById('task-status').value = t.status;
-  document.getElementById('task-priority').value = t.priority;
+  montarSeg('seg-status', COLUNAS, t.status, 'task-status');
+  montarSeg('seg-priority', URGENCIAS, t.priority, 'task-priority');
   document.getElementById('task-due').value = t.due || '';
   document.getElementById('task-time').value = t.time || '';
   document.getElementById('task-notes').value = t.notes || '';
   document.getElementById('task-delete-btn').style.display = task ? '' : 'none';
-  document.getElementById('task-gcal-btn').style.display = task && task.due ? '' : 'none';
-  if (task && task.due) document.getElementById('task-gcal-btn').href = googleAgendaUrl(task);
-  document.getElementById('task-confirm-btn').textContent = task ? 'Salvar' : 'Adicionar';
+  document.getElementById('task-confirm-btn').textContent = task ? 'Salvar' : 'Adicionar tarefa';
+  const gs = document.getElementById('task-gsync');
+  const g = window.gEstado?.() || {};
+  gs.innerHTML = task?.gcalId ? `${ic('calendar-check')}Sincronizada com o Google Agenda. <a href="${task.gcalLink || '#'}" target="_blank" rel="noopener">Abrir evento</a>`
+    : g.conectado && g.auto ? `${ic('calendar-sync')}Se tiver data, vai para o Google Agenda ao salvar.`
+    : task?.due ? `${ic('calendar-plus')}<a href="${googleAgendaUrl(task)}" target="_blank" rel="noopener">Pôr no Google Agenda</a>` : '';
   showModal('task-modal');
+  icones();
   setTimeout(() => document.getElementById('task-name').focus(), 80);
 }
 function confirmTask() {
@@ -471,140 +680,75 @@ function confirmTask() {
     time: document.getElementById('task-time').value,
     notes: document.getElementById('task-notes').value,
   };
-  if (editingTaskId) Object.assign(tasks.find(t => t.id === editingTaskId) || {}, dados);
-  else tasks.push({ id: Date.now(), ...dados });
+  let t;
+  if (editingTaskId) { t = tasks.find(x => x.id === editingTaskId); Object.assign(t, dados); }
+  else { t = { id: Date.now(), ...dados }; tasks.push(t); }
+  if (t.status === 'finalizada' && !t.doneAt) t.doneAt = hojeISO();
   saveData();
   closeModal('task-modal');
-  showToast(editingTaskId ? 'Tarefa salva ✓' : 'Tarefa adicionada ✅');
+  showToast(editingTaskId ? 'Tarefa salva' : 'Tarefa adicionada');
   editingTaskId = null;
   rerender();
+  window.gAoSalvarTarefa?.(t);
 }
 
-// ── Google Agenda (abre o evento pronto para salvar, sem login no app) ──
+// link de modelo do Google Agenda (funciona sem conta ligada)
 function googleAgendaUrl(t) {
   const d = (t.due || hojeISO()).replace(/-/g, '');
   let dates;
   if (t.time) {
     const [h, m] = t.time.split(':').map(Number);
     const fim = new Date(2000, 0, 1, h, m + 60);
-    dates = `${d}T${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}00/` +
-      `${d}T${String(fim.getHours()).padStart(2, '0')}${String(fim.getMinutes()).padStart(2, '0')}00`;
+    dates = `${d}T${String(h).padStart(2, '0')}${String(m).padStart(2, '0')}00/${d}T${String(fim.getHours()).padStart(2, '0')}${String(fim.getMinutes()).padStart(2, '0')}00`;
   } else {
-    const prox = new Date(t.due + 'T12:00:00'); prox.setDate(prox.getDate() + 1);
+    const prox = new Date((t.due || hojeISO()) + 'T12:00:00'); prox.setDate(prox.getDate() + 1);
     dates = `${d}/${prox.getFullYear()}${String(prox.getMonth() + 1).padStart(2, '0')}${String(prox.getDate()).padStart(2, '0')}`;
   }
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(t.name) + '&dates=' + dates +
+    '&ctz=America/Sao_Paulo&details=' + encodeURIComponent(descricaoTarefa(t));
+}
+function descricaoTarefa(t) {
   const tp = topicoDe(t.topic);
-  const detalhes = `${URG[t.priority]?.label || ''}${tp ? ' · ' + tp.icon + ' ' + tp.name : ''}${t.notes ? '\n\n' + t.notes : ''}`;
-  return 'https://calendar.google.com/calendar/render?action=TEMPLATE' +
-    '&text=' + encodeURIComponent(t.name) + '&dates=' + dates +
-    '&ctz=America/Sao_Paulo&details=' + encodeURIComponent(detalhes);
+  return `Urgência: ${URG[t.priority]?.label || ''}${tp ? ' · Tópico: ' + tp.name : ''}${t.notes ? '\n\n' + t.notes : ''}\n\n— Segundo Cérebro`;
 }
 
-// ── HOJE ──
-function renderHoje() {
-  const h = hojeISO(), sem = hojeISO(7);
-  const abertas = tarefasVisiveis().filter(t => t.status !== 'finalizada' && t.status !== 'ideia');
-  const grupos = [
-    { titulo: '⚠️ Atrasadas', itens: ordenar(abertas.filter(t => t.due && t.due < h)) },
-    { titulo: '🌅 Para hoje', itens: ordenar(abertas.filter(t => t.due === h)) },
-    { titulo: '🔴 Urgentes sem data', itens: ordenar(abertas.filter(t => !t.due && t.priority === 'urg')) },
-    { titulo: '📆 Próximos 7 dias', itens: ordenar(abertas.filter(t => t.due > h && t.due <= sem)) },
-  ];
-  const nome = new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' });
-  const total = grupos[0].itens.length + grupos[1].itens.length;
-  const wrap = document.createElement('div');
-  wrap.className = 'hoje-wrap';
-  const notifOk = 'Notification' in window && Notification.permission === 'granted';
-  wrap.innerHTML = `
-    <div class="hoje-top">
-      <div><div class="hoje-data">${nome}</div>
-      <div class="hoje-resumo">${total ? `Você tem <b>${total}</b> tarefa${total > 1 ? 's' : ''} para hoje${grupos[0].itens.length ? ' (contando as atrasadas)' : ''}.` : 'Nada pendente para hoje. 🎉'}</div></div>
-      <div class="hoje-acoes">
-        <button class="tb-action" onclick="openTaskModal(null,{due:hojeISO(),status:'fazer'})"><i class="fa fa-plus"></i> Tarefa para hoje</button>
-        ${'Notification' in window && !notifOk ? '<button class="tb-action" onclick="ativarAvisos()"><i class="fa fa-bell"></i> Ativar avisos</button>' : ''}
-      </div>
-    </div>`;
-  grupos.forEach(g => {
-    if (!g.itens.length) return;
-    const sec = document.createElement('div');
-    sec.className = 'hoje-sec';
-    sec.innerHTML = `<h3>${g.titulo} <span>${g.itens.length}</span></h3>`;
-    g.itens.forEach(t => {
-      const u = URG[t.priority] || URG.med, tp = topicoDe(t.topic);
-      const row = document.createElement('div');
-      row.className = 'hoje-item';
-      row.style.setProperty('--u', u.cor);
-      row.innerHTML = `
-        <button class="hoje-check" title="Marcar como finalizada"><i class="fa fa-check"></i></button>
-        <div class="hoje-txt"><div class="hoje-nome">${esc(t.name)}</div>
-          <div class="hoje-meta">${u.label}${tp ? ' · ' + esc(tp.icon + ' ' + tp.name) : ''} · ${COL[t.status].label}${t.due ? ' · ' + (t.due === h ? 'hoje' : dataBR(t.due)) : ''}${t.time ? ' ' + t.time : ''}</div></div>
-        ${t.due ? `<a class="gcal-btn" href="${googleAgendaUrl(t)}" target="_blank" rel="noopener">📅 Google</a>` : ''}`;
-      row.querySelector('.hoje-check').onclick = e => { e.stopPropagation(); t.status = 'finalizada'; saveData(); rerender(); showToast('Finalizada ✅'); };
-      row.querySelector('.gcal-btn')?.addEventListener('click', e => e.stopPropagation());
-      row.onclick = () => openTaskModal(t);
-      sec.appendChild(row);
-    });
-    wrap.appendChild(sec);
-  });
-  const vc = document.getElementById('view-content');
-  vc.innerHTML = ''; vc.appendChild(wrap);
-}
-
-// ── avisos ──
-function ativarAvisos() {
-  Notification.requestPermission().then(p => {
-    if (p === 'granted') { showToast('Avisos ativados 🔔'); avisarDoDia(true); }
-    else showToast('O navegador bloqueou os avisos');
-    if (currentView === 'hoje') renderHoje();
-  });
-}
+// ── avisos do navegador ──
 function avisarDoDia(forcar = false) {
   const h = hojeISO();
-  const pend = ordenar(tasks.filter(t => t.status !== 'finalizada' && t.status !== 'ideia' && t.due && t.due <= h));
+  const pend = ordenar(tasks.filter(t => abertas(t) && t.due && t.due <= h));
   atualizarTitulo();
   if (!('Notification' in window) || Notification.permission !== 'granted' || !pend.length) return;
   if (!forcar && localStorage.getItem('sc_avisado') === h) return;
   localStorage.setItem('sc_avisado', h);
-  new Notification(`🧠 ${pend.length} tarefa${pend.length > 1 ? 's' : ''} para hoje`, {
-    body: pend.slice(0, 5).map(t => `${URG[t.priority]?.label.split(' ')[0] || ''} ${t.name}`).join('\n'),
-  });
+  new Notification(`${pend.length} tarefa${pend.length > 1 ? 's' : ''} para hoje`, { body: pend.slice(0, 5).map(t => `• ${t.name}`).join('\n'), icon: 'favicon/android-chrome-192x192.png' });
 }
 function atualizarTitulo() {
-  const n = tasks.filter(t => t.status !== 'finalizada' && t.status !== 'ideia' && t.due && t.due <= hojeISO()).length;
+  const n = tasks.filter(t => abertas(t) && t.due && t.due <= hojeISO()).length;
   document.title = (n ? `(${n}) ` : '') + 'Segundo Cérebro';
 }
 
 // ── tabela ──
 function renderTable() {
-  const wrap = document.createElement('div');
-  const table = document.createElement('table');
-  table.className = 'db-table';
-  table.innerHTML = '<thead><tr><th>Tarefa</th><th>Tópico</th><th>Etapa</th><th>Urgência</th><th>Data</th><th>Notas</th><th></th></tr></thead>';
-  const tbody = document.createElement('tbody');
-  ordenar(tarefasVisiveis()).forEach(t => {
-    const tp = topicoDe(t.topic), u = URG[t.priority] || URG.med;
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
+  const linhas = ordenar(tarefasVisiveis()).map(t => {
+    const tp = topicoDe(t.topic), u = URG[t.priority] || URG.med, c = COL[t.status];
+    return `<tr data-id="${t.id}" style="cursor:pointer">
       <td>${esc(t.name)}</td>
-      <td>${tp ? esc(tp.icon + ' ' + tp.name) : '—'}</td>
-      <td>${COL[t.status]?.label || ''}</td>
-      <td><span class="urg-chip" style="--u:${u.cor}">${u.label}</span></td>
-      <td>${t.due ? dataBR(t.due) + (t.time ? ' ' + t.time : '') : '—'}</td>
-      <td style="color:var(--text3);font-style:italic;">${esc(t.notes) || '—'}</td>
-      <td><button class="row-delete-btn" onclick="deleteTask(${t.id}, event)" title="Apagar"><i class="fa fa-trash"></i></button></td>`;
-    tr.style.cursor = 'pointer';
-    tr.onclick = () => openTaskModal(t);
-    tbody.appendChild(tr);
-  });
-  table.appendChild(tbody);
-  wrap.appendChild(table);
-  const addBtn = document.createElement('button');
-  addBtn.className = 'add-row';
-  addBtn.innerHTML = '<i class="fa fa-plus"></i> Nova tarefa';
-  addBtn.onclick = () => openTaskModal(null);
-  wrap.appendChild(addBtn);
+      <td>${tp ? `<span class="chip tp-chip" style="--tc:${tp.color}">${ic(tp.icon)}${esc(tp.name)}</span>` : '—'}</td>
+      <td><span class="chip" style="color:${c.color}">${ic(c.icon)}${c.label}</span></td>
+      <td><span class="chip urg" style="--u:${u.cor}">${u.label}</span></td>
+      <td>${t.due ? dataCurta(t.due) + (t.time ? ' · ' + t.time : '') : '—'}</td>
+      <td style="color:var(--text3)">${esc(t.notes) || '—'}</td>
+      <td><button class="row-delete-btn" data-del="${t.id}" title="Apagar">${ic('trash-2')}</button></td></tr>`;
+  }).join('');
   const vc = document.getElementById('view-content');
-  vc.innerHTML = ''; vc.appendChild(wrap);
+  vc.innerHTML = `<div><table class="db-table"><thead><tr><th>Tarefa</th><th>Tópico</th><th>Etapa</th><th>Urgência</th><th>Data</th><th>Notas</th><th></th></tr></thead><tbody>${linhas}</tbody></table>
+    <button class="add-row" onclick="openTaskModal(null)">${ic('plus')}Nova tarefa</button></div>`;
+  vc.querySelectorAll('tbody tr').forEach(tr => tr.onclick = e => {
+    const del = e.target.closest('[data-del]');
+    if (del) return deleteTask(Number(del.dataset.del), e);
+    openTaskModal(tasks.find(t => t.id === Number(tr.dataset.id)));
+  });
+  icones();
 }
 
 // ── calendário ──
@@ -614,66 +758,95 @@ function renderCalendar() {
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const daysInPrev = new Date(year, month, 0).getDate();
   const meses = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-  const wrap = document.createElement('div');
-  const nav = document.createElement('div');
-  nav.className = 'cal-nav';
-  nav.innerHTML = `
-    <button class="cal-nav-btn" onclick="changeCalMonth(-1)"><i class="fa fa-chevron-left"></i></button>
-    <h3>${meses[month]} ${year}</h3>
-    <button class="cal-nav-btn" onclick="changeCalMonth(1)"><i class="fa fa-chevron-right"></i></button>
-    <button class="cal-nav-btn" onclick="calendarDate=new Date();renderCalendar()" style="margin-left:8px">Hoje</button>
-    <span class="hint" style="margin-left:12px">Clique num dia para criar uma tarefa. Arraste uma tarefa para outro dia.</span>`;
-  wrap.appendChild(nav);
-  const grid = document.createElement('div');
-  grid.className = 'cal-grid';
-  ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach(d => { const dn = document.createElement('div'); dn.className = 'cal-dn'; dn.textContent = d; grid.appendChild(dn); });
+  const vc = document.getElementById('view-content');
+  vc.innerHTML = `<div>
+    <div class="cal-nav">
+      <button class="cal-nav-btn" onclick="changeCalMonth(-1)" title="Mês anterior">${ic('chevron-left')}</button>
+      <button class="cal-nav-btn" onclick="changeCalMonth(1)" title="Próximo mês">${ic('chevron-right')}</button>
+      <h3>${meses[month]} <span style="color:var(--text3)">${year}</span></h3>
+      <button class="cal-nav-btn" onclick="calendarDate=new Date();renderCalendar()">Hoje</button>
+    </div>
+    <p class="hint">${ic('mouse-pointer-click')}Clique num dia para criar uma tarefa. Arraste uma tarefa para trocar a data.</p>
+    <div class="cal-grid"></div></div>`;
+  const grid = vc.querySelector('.cal-grid');
+  ['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'].forEach(d => grid.insertAdjacentHTML('beforeend', `<div class="cal-dn">${d}</div>`));
   const lista = tarefasVisiveis();
+  const gevs = window.gEstado?.().eventosMes || {};
   let dayCount = 1, nextCount = 1;
   for (let i = 0; i < 42; i++) {
     let num, other = false;
     if (i < firstDay) { num = daysInPrev - firstDay + 1 + i; other = true; }
     else if (dayCount <= daysInMonth) num = dayCount++;
     else { num = nextCount++; other = true; }
+    if (other && i >= 35) break;
     const cell = document.createElement('div');
     cell.className = 'cal-cell' + (other ? ' other' : '');
-    const numEl = document.createElement('div');
-    numEl.className = 'cal-num'; numEl.textContent = num;
-    cell.appendChild(numEl);
+    cell.innerHTML = `<div class="cal-num">${num}</div>`;
     if (!other) {
       const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(num).padStart(2, '0')}`;
+      cell.dataset.date = dateStr;
       if (dateStr === hojeISO()) cell.classList.add('today');
       ordenar(lista.filter(t => t.due === dateStr)).forEach(t => {
         const ev = document.createElement('div');
         ev.className = 'cal-ev' + (t.status === 'finalizada' ? ' done' : '');
-        ev.style.borderLeft = `3px solid ${(URG[t.priority] || URG.med).cor}`;
+        ev.style.setProperty('--u', (URG[t.priority] || URG.med).cor);
         ev.textContent = (t.time ? t.time + ' ' : '') + t.name;
         arrastavel(ev, t, '.cal-cell[data-date]', alvo => {
           if (t.due === alvo.dataset.date) return;
           t.due = alvo.dataset.date; saveData(); rerender();
-          showToast('Data alterada para ' + dataBR(t.due));
+          showToast('Data alterada para ' + dataCurta(t.due));
+          window.gAoSalvarTarefa?.(t);
         });
         cell.appendChild(ev);
       });
-      cell.dataset.date = dateStr;
+      (gevs[dateStr] || []).forEach(e => cell.insertAdjacentHTML('beforeend', `<div class="cal-ev gev" title="Google Agenda">${e.hora ? e.hora + ' ' : ''}${esc(e.titulo)}</div>`));
       cell.onclick = () => openTaskModal(null, { due: dateStr });
     }
     grid.appendChild(cell);
   }
-  wrap.appendChild(grid);
-  const vc = document.getElementById('view-content');
-  vc.innerHTML = ''; vc.appendChild(wrap);
+  icones();
+  window.gCarregarMes?.(year, month);
+}
+
+// ── ajustes ──
+function abrirAjustes() {
+  document.getElementById('aj-nome').value = ajustes.nome || '';
+  document.getElementById('aj-tag').value = ajustes.tag || '';
+  document.getElementById('aj-client').value = ajustes.clientId || '';
+  document.getElementById('aj-autosync').checked = ajustes.autoSync !== false;
+  document.getElementById('aj-origem').textContent = location.origin;
+  window.gAtualizarUI?.();
+  showModal('settings-modal');
+}
+function salvarAjustes(conectar) {
+  ajustes.nome = document.getElementById('aj-nome').value.trim();
+  ajustes.tag = document.getElementById('aj-tag').value.trim();
+  ajustes.clientId = document.getElementById('aj-client').value.trim();
+  ajustes.autoSync = document.getElementById('aj-autosync').checked;
+  salvarAjustesLocal();
+  closeModal('settings-modal');
+  renderSidebar();
+  if (currentView === 'hoje') renderHoje();
+  showToast('Ajustes salvos');
+  if (conectar) window.gConectar?.();
+}
+function saveSettings() { salvarAjustes(false); }
+function clicarGoogle() {
+  const g = window.gEstado?.() || {};
+  if (!ajustes.clientId || g.conectado) return abrirAjustes();
+  window.gConectar?.();
 }
 
 // ── backup ──
 function exportData() {
-  const db = { version: 2, exportedAt: new Date().toISOString(), appName: 'SegundoCerebro', topics, pages, tasks };
+  const db = { version: 3, exportedAt: new Date().toISOString(), appName: 'SegundoCerebro', topics, pages, tasks, ajustes: { ...ajustes } };
   const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `segundo-cerebro-backup-${hojeISO()}.json`;
   a.click();
   URL.revokeObjectURL(a.href);
-  showToast('Backup salvo 💾');
+  showToast('Backup salvo');
 }
 function importData(event) {
   const file = event.target.files[0];
@@ -683,30 +856,29 @@ function importData(event) {
     try {
       const db = JSON.parse(e.target.result);
       if (!db.pages || !db.tasks) { showToast('Arquivo de backup inválido'); return; }
-      if (!confirm(`Importar ${db.pages.length} páginas e ${db.tasks.length} tarefas?\n\nIsso substitui tudo que está aqui agora.`)) return;
+      if (!confirm(`Importar ${db.pages.length} páginas e ${db.tasks.length} tarefas?\n\nIsso substitui tudo o que está aqui agora.`)) return;
       topics = db.topics || topics; pages = db.pages; tasks = db.tasks;
-      tasks.forEach(t => { if (STATUS_ANTIGO[t.status]) t.status = STATUS_ANTIGO[t.status]; });
-      saveData(); currentTopic = null; openView('hoje');
-      showToast('Backup importado ✅');
+      if (db.ajustes) { ajustes = { ...ajustes, ...db.ajustes }; salvarAjustesLocal(); }
+      saveData(); loadData(); currentTopic = null; openView('hoje');
+      showToast('Backup restaurado');
     } catch { showToast('Não consegui ler o arquivo'); }
   };
   reader.readAsText(file);
   event.target.value = '';
 }
 
-// ── celular: barra lateral vira menu ──
+// ── celular ──
 function ehCelular() { return window.innerWidth < 760; }
-function fecharMenuNoCelular() { if (ehCelular()) document.getElementById('sidebar').classList.add('collapsed'); }
-const _openView = openView, _openPage = openPage;
-openView = function (t) { _openView(t); fecharMenuNoCelular(); };
-openPage = function (id) { _openPage(id); fecharMenuNoCelular(); };
+function fecharMenuNoCelular() { if (ehCelular()) document.getElementById('sidebar')?.classList.add('collapsed'); }
 
-// ── início: abre no Hoje ──
+// ── início ──
 window.addEventListener('load', () => {
-  document.getElementById('main').addEventListener('click', e => {
-    if (ehCelular() && !e.target.closest('#topbar')) document.getElementById('sidebar').classList.add('collapsed');
-  });
+  if (ehCelular()) document.getElementById('sidebar').classList.add('collapsed');
+  initCoverTabContent('motiv');
   openView('hoje');
   avisarDoDia();
+  if ('Notification' in window && Notification.permission === 'default') {
+    document.addEventListener('click', function pedir() { document.removeEventListener('click', pedir); Notification.requestPermission().then(() => avisarDoDia(true)); }, { once: true });
+  }
   setInterval(() => { if (currentView === 'hoje') renderHoje(); avisarDoDia(); }, 30 * 60 * 1000);
 });
