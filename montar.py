@@ -180,6 +180,7 @@ s = re.sub(r'<aside id="sidebar">.*?</aside>', f'''<aside id="sidebar">
       <div class="sb-section">
         <div class="sb-label">Agora</div>
         <button class="nav-item" data-view="hoje" onclick="openView('hoje')">{ICON('sun')}<span>Hoje</span><span class="nav-badge" id="nav-hoje-badge"></span></button>
+        <button class="nav-item" data-view="chat" onclick="openView('chat')">{ICON('message-square-text')}<span>Chat de ideias</span><span class="nav-ia">IA</span></button>
         <button class="nav-item" data-view="kanban" onclick="currentTopic=null;openView('kanban')">{ICON('square-kanban')}<span>Esteira geral</span></button>
         <button class="nav-item" data-view="calendar" onclick="openView('calendar')">{ICON('calendar-days')}<span>Calendário</span></button>
         <button class="nav-item" data-view="table" onclick="openView('table')">{ICON('table-2')}<span>Tabela</span></button>
@@ -324,6 +325,14 @@ s = re.sub(r'<!-- Settings Modal -->.*?(?=\n\s*<script>)', f'''<!-- Settings Mod
       <label>Frase do menu</label>
       <input type="text" id="aj-tag" placeholder="Foco · Constância · Execução" />
       <div class="aj-google">
+        <div class="aj-google-head"><span class="g-logo claude">{ICON('brain')}</span><b>Chat de ideias (Claude)</b><span class="pill" id="aj-c-status">Sem chave</span></div>
+        <p>O chat usa a API oficial do Claude. Crie uma chave em <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> (cobrança à parte do seu plano; ponha um limite de gasto lá). A chave fica só neste navegador e não vai para o backup.</p>
+        <label>Chave da API do Claude</label>
+        <input type="password" id="aj-claude" placeholder="sk-ant-…" autocomplete="off" spellcheck="false" />
+        <label>Sobre você (o chat lê isto para te conhecer)</label>
+        <textarea id="aj-sobre" placeholder="Quem você é, seus negócios, metas, números importantes, como prefere que falem com você…"></textarea>
+      </div>
+      <div class="aj-google">
         <div class="aj-google-head"><span class="g-logo">G</span><b>Google Agenda</b><span class="pill" id="aj-g-status">Desconectado</span></div>
         <p>Com a conta ligada, toda tarefa com data vira evento na sua agenda (com o lembrete do celular), e seus compromissos aparecem no Hoje e no Calendário.</p>
         <label>ID do cliente OAuth do Google</label>
@@ -369,10 +378,12 @@ troca('''<button class="cover-tab active" onclick="switchCoverTab('gradients', t
 # estilo e script próprios
 troca('</body>', f'''<link rel="stylesheet" href="css/tema.css?v={VERSAO}" />
 <link rel="stylesheet" href="css/topico.css?v={VERSAO}" />
+<link rel="stylesheet" href="css/chat.css?v={VERSAO}" />
 <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="js/cerebro.js?v={VERSAO}"></script>
 <script src="js/topico.js?v={VERSAO}"></script>
+<script src="js/chat.js?v={VERSAO}"></script>
 <script src="js/google.js?v={VERSAO}"></script>
 </body>''')
 

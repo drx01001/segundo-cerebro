@@ -376,10 +376,12 @@ function openView(type) {
   document.getElementById('view-panel').style.display = 'flex';
   const tp = topicoDe(currentTopic);
   if ((type === 'topico' || type === 'embed') && !tp) type = currentView = 'hoje';
-  const nomes = { hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário', topico: tp?.name, embed: tp?.name };
+  const nomes = { chat: 'Chat de ideias', hoje: 'Hoje', kanban: tp ? tp.name : 'Esteira geral', table: 'Tabela', calendar: 'Calendário', topico: tp?.name, embed: tp?.name };
   const vt = document.getElementById('view-title');
   vt.innerHTML = (tp && type !== 'hoje' ? tileTopico(tp) : '') + esc(nomes[type] || type);
-  vt.style.display = type === 'hoje' ? 'none' : '';   // no Hoje, a saudação faz o papel de título
+  vt.style.display = type === 'hoje' || type === 'chat' ? 'none' : '';
+  document.getElementById('view-tabs').style.display = type === 'chat' ? 'none' : '';
+  document.getElementById('view-panel').classList.toggle('modo-chat', type === 'chat');   // no Hoje, a saudação faz o papel de título
   document.getElementById('bc-current').textContent = (tp && type !== 'hoje' ? tp.name + ' › ' : '') + ({ kanban: tp ? 'Esteira' : nomes.kanban, topico: 'Painel', embed: '' }[type] ?? nomes[type]);
   const tabsEl = document.getElementById('view-tabs');
   tabsEl.innerHTML = ABAS.filter(t => !t.soTopico || tp).map(t => `<button class="view-tab ${t.view === type ? 'active' : ''}" data-v="${t.view}">${ic(t.icon)}${t.label}</button>`).join('') +
@@ -394,6 +396,7 @@ function openView(type) {
   else if (type === 'calendar') renderCalendar();
   else if (type === 'hoje') renderHoje();
   else if (type === 'topico') renderTopico();
+  else if (type === 'chat') renderChat();
   document.querySelectorAll('.nav-item').forEach(el => el.classList.toggle('active', el.dataset.view === type && !(type === 'kanban' && currentTopic)));
   renderSidebar();
   icones();
@@ -858,6 +861,9 @@ function abrirAjustes() {
   document.getElementById('aj-checkin').checked = !!ajustes.checkin;
   document.getElementById('aj-checkin-hora').value = ajustes.checkinHora || '08:00';
   document.getElementById('aj-origem').textContent = location.origin;
+  document.getElementById('aj-claude').value = ajustes.claudeKey || '';
+  document.getElementById('aj-sobre').value = ajustes.sobreMim || '';
+  const cs = document.getElementById('aj-c-status'); cs.textContent = ajustes.claudeKey ? 'Chave salva' : 'Sem chave'; cs.classList.toggle('on', !!ajustes.claudeKey);
   window.gAtualizarUI?.();
   showModal('settings-modal');
 }
@@ -866,6 +872,8 @@ function salvarAjustes(conectar, novaConta) {
   ajustes.tag = document.getElementById('aj-tag').value.trim();
   ajustes.clientId = document.getElementById('aj-client').value.trim();
   ajustes.autoSync = document.getElementById('aj-autosync').checked;
+  ajustes.claudeKey = document.getElementById('aj-claude').value.trim();
+  ajustes.sobreMim = document.getElementById('aj-sobre').value.trim();
   const checkinAntes = JSON.stringify([ajustes.checkin, ajustes.checkinHora]);
   ajustes.checkin = document.getElementById('aj-checkin').checked;
   ajustes.checkinHora = document.getElementById('aj-checkin-hora').value || '08:00';
@@ -875,6 +883,7 @@ function salvarAjustes(conectar, novaConta) {
   closeModal('settings-modal');
   renderSidebar();
   if (currentView === 'hoje') renderHoje();
+  if (currentView === 'chat') renderChat();
   showToast('Ajustes salvos');
   if (conectar) window.gReconectarTodas?.();
 }
