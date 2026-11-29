@@ -6,7 +6,7 @@ Organização pessoal que abre no navegador, no PC e no celular, sem instalar na
 - **Esteira** por tópico, com 5 colunas: 💡 Ideias → 📌 Falta fazer → ⚙️ Em processo → ⏸️ Pausadas → ✅ Finalizadas.
   Arraste os cartões com o mouse ou com o dedo (no celular, segure e arraste).
 - **Urgência** (🔴 Urgente, 🟠 Alta, 🟡 Média, 🟢 Baixa): em cada coluna, os mais urgentes ficam no topo.
-- **Hoje**: tarefas atrasadas, do dia, urgentes sem data e dos próximos 7 dias. O título da aba mostra quantas há para hoje, e o botão "Ativar avisos" liga a notificação do navegador.
+- **Hoje**: tarefas atrasadas, do dia, urgentes sem data e dos próximos 7 dias. O título da aba mostra quantas há para hoje. No primeiro clique, o navegador pede permissão para avisar das tarefas do dia.
 - **Calendário** do mês. Clique num dia para criar uma tarefa e arraste a tarefa para trocar a data.
 - **Google Agenda**: em Ajustes, cole o ID do cliente OAuth (o passo a passo está na própria tela) e conecte sua conta. A partir daí, cada tarefa com data vira um evento na sua agenda, com o lembrete do celular e a cor da urgência, e seus compromissos aparecem no Hoje e no Calendário. Sem conta ligada, o botão de agenda abre o evento pronto para você salvar.
 - **Visual**: identidade "Ônix & Ouro", com títulos em Fraunces, texto em Inter e ícones Lucide. As 8 capas motivacionais foram desenhadas por `ferramentas/gerar_capas.py`, sem imagens de terceiros.
