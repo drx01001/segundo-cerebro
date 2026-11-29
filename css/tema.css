@@ -4,11 +4,11 @@
    texto em Inter, ícones Lucide.
 ═══════════════════════════════════════════════════════════ */
 :root {
-  --bg:  #0d0c0b;  --bg2: #12110f;  --bg3: #191815;  --bg4: #211f1b;  --bg5: #2a2823;
-  --border:  rgba(243,232,210,.07);
-  --border2: rgba(243,232,210,.11);
-  --border3: rgba(243,232,210,.18);
-  --text:  #f3eee4;  --text2: #b9b1a3;  --text3: #7b7468;
+  --bg:  #0b0a09;  --bg2: #131210;  --bg3: #1b1a17;  --bg4: #25231f;  --bg5: #322f2a;
+  --border:  rgba(243,232,210,.09);
+  --border2: rgba(243,232,210,.15);
+  --border3: rgba(243,232,210,.24);
+  --text:  #f7f3ec;  --text2: #d6cfc2;  --text3: #a59d90;
   --accent: #d4a646;  --accent2: #e9c878;
   --accent-g: linear-gradient(135deg, #ecd08a 0%, #d4a646 45%, #b8862c 100%);
   --accent-dim: rgba(212,166,70,.12);  --accent-dim2: rgba(212,166,70,.06);
@@ -374,3 +374,16 @@ details.guia code { background: var(--bg5); padding: 1px 6px; border-radius: 5px
   .modal { padding: 18px 16px; border-radius: 18px; }
   .db-table th:nth-child(6), .db-table td:nth-child(6) { display: none; }
 }
+
+/* contraste extra */
+.chip { color: var(--text); background: var(--bg5); }
+.card-notes, .linha-meta, .stat-l, .hint, .cal-dn, .sb-label, .bloco-h { color: var(--text2); }
+.sb-tag, .g-txt small, .hero-data { color: var(--text2); }
+.nav-item, .page-item { color: var(--text2); }
+.tp-count, .col-count { color: var(--text2); background: var(--bg5); }
+.modal label { color: var(--text2); }
+input::placeholder, textarea::placeholder { color: #8d8578 !important; }
+.kanban-card { background: linear-gradient(180deg, #221f1b, #1c1a17); }
+#editor { color: #f1ece3; }
+.capas-sub { font: 600 11px var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--text2); margin: 14px 0 0; }
+#cover-tab-content { max-height: 60vh; overflow-y: auto; }

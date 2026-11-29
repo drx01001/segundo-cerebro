@@ -29,7 +29,8 @@ const COL = Object.fromEntries(COLUNAS.map(c => [c.id, c]));
 const STATUS_ANTIGO = { todo: 'fazer', progress: 'processo', done: 'finalizada', blocked: 'pausada' };
 const ICONES_TOPICO = ['handshake','heart','laptop','briefcase','wallet','piggy-bank','hand-coins','trending-up','target','rocket','flame','gem','crown','dumbbell','graduation-cap','book-open','house','plane','music','camera','gamepad-2','code-xml','megaphone','shopping-bag','sprout','lightbulb','sparkles','brain'];
 const CORES_TOPICO = ['#d4a646','#e26d8a','#5b9bf0','#3fa37a','#9c8cff','#e8913a','#3bb0a8','#e5534b','#cfc6b4'];
-const CAPAS = ['aurora-dourada','onix-ouro','noite-estrelada','mar-calmo','amanhecer-rose','arcos-boho','colinas-salvia','marfim-tipografica'];
+const CAPAS = ['dark-foco','dark-voce-vs-voce','dark-disciplina','dark-sem-desculpas','dark-obsessao','dark-de-novo','dark-nao-desista','dark-constancia'];
+const CAPAS_SUAVES = ['aurora-dourada','onix-ouro','noite-estrelada','mar-calmo','amanhecer-rose','arcos-boho','colinas-salvia','marfim-tipografica'];
 const capaURL = n => `capas/${n}.jpg`;
 
 // ── utilidades ──
@@ -116,9 +117,9 @@ function cerebroHTML(nome, sub) {
 }
 function defaultPages() {
   return [
-    { id: 'p_c', topic: 't_consorcio', title: 'Cérebro Consórcio', icon: '🧠', content: cerebroHTML('Consórcio', 'Vendas, clientes, estratégias e ideias para o consórcio'), cover: capaURL('aurora-dourada'), created: today(), favorite: false },
-    { id: 'p_p', topic: 't_pessoal',   title: 'Cérebro Pessoal',   icon: '🧠', content: cerebroHTML('Pessoal', 'Metas, saúde, finanças, estudos e vida'), cover: capaURL('amanhecer-rose'), created: today(), favorite: false },
-    { id: 'p_d', topic: 't_digital',   title: 'Cérebro Digital',   icon: '🧠', content: cerebroHTML('Digital', 'Projetos online, ofertas, sites e ferramentas'), cover: capaURL('noite-estrelada'), created: today(), favorite: false },
+    { id: 'p_c', topic: 't_consorcio', title: 'Cérebro Consórcio', icon: '🧠', content: cerebroHTML('Consórcio', 'Vendas, clientes, estratégias e ideias para o consórcio'), cover: capaURL('dark-foco'), created: today(), favorite: false },
+    { id: 'p_p', topic: 't_pessoal',   title: 'Cérebro Pessoal',   icon: '🧠', content: cerebroHTML('Pessoal', 'Metas, saúde, finanças, estudos e vida'), cover: capaURL('dark-constancia'), created: today(), favorite: false },
+    { id: 'p_d', topic: 't_digital',   title: 'Cérebro Digital',   icon: '🧠', content: cerebroHTML('Digital', 'Projetos online, ofertas, sites e ferramentas'), cover: capaURL('dark-obsessao'), created: today(), favorite: false },
   ];
 }
 function defaultTasks() {
@@ -330,7 +331,8 @@ const _initCoverTab = initCoverTabContent;
 initCoverTabContent = function (tab) {
   if (tab !== 'motiv') return _initCoverTab(tab);
   const el = document.getElementById('cover-tab-content');
-  el.innerHTML = '<div class="capas-grid">' + CAPAS.map(c => `<button style="background-image:url(${capaURL(c)})" onclick="setPageCover('${capaURL(c)}')" title="${c}"></button>`).join('') + '</div>';
+  const grade = l => '<div class="capas-grid">' + l.map(c => `<button style="background-image:url(${capaURL(c)})" onclick="setPageCover('${capaURL(c)}')" title="${c}"></button>`).join('') + '</div>';
+  el.innerHTML = '<div class="capas-sub">Foco e disciplina</div>' + grade(CAPAS) + '<div class="capas-sub">Suaves</div>' + grade(CAPAS_SUAVES);
 };
 
 // ── visões ──
